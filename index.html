@@ -126,9 +126,7 @@
   </div>
 
   <script>
-    // ========================================================
-    // DÁN LINK WEB APP GOOGLE APPS SCRIPT (/exec) VÀO DƯỚI ĐÂY
-    // ========================================================
+    // Link Web App Google Apps Script của bạn
     var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwAJ1tBcHpvCoLpX1xcrKlJa1TnQ1IJ5dORwLjPL0e2TVDjuwfAow5ysPaNErYWray0/exec";
 
     var historyItems = [];
@@ -203,6 +201,7 @@
       }
     }
 
+    // Gọi API qua JSONP để loại bỏ hoàn toàn lỗi Failed to fetch / CORS
     function handleSearch() {
       var code = inputEl.value.trim();
       if (!code) {
@@ -215,59 +214,65 @@
         return;
       }
 
+      var cleanApiUrl = GAS_API_URL.replace(/\/u\/\d+\//, '/');
+
       btnEl.disabled = true;
       btnEl.innerHTML = '<span class="spinner"></span>';
 
-      var requestUrl = GAS_API_URL + (GAS_API_URL.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(code);
+      var callbackName = 'nthCallback_' + Date.now();
+      var scriptTag = document.createElement('script');
 
-      fetch(requestUrl, {
-        method: 'GET',
-        redirect: 'follow'
-      })
-        .then(function(response) {
-          if (!response.ok) {
-            throw new Error('HTTP ' + response.status);
+      var timeoutId = setTimeout(function() {
+        cleanup();
+        btnEl.disabled = false;
+        btnEl.innerHTML = '🔍 Tìm';
+        alert('Quá thời gian phản hồi từ Google Sheet. Hãy kiểm tra quyền "Bất kỳ ai (Anyone)" khi Deploy!');
+      }, 15000);
+
+      function cleanup() {
+        clearTimeout(timeoutId);
+        delete window[callbackName];
+        if (scriptTag.parentNode) {
+          scriptTag.parentNode.removeChild(scriptTag);
+        }
+      }
+
+      window[callbackName] = function(res) {
+        cleanup();
+        btnEl.disabled = false;
+        btnEl.innerHTML = '🔍 Tìm';
+
+        if (res.success) {
+          displayOrder(res.orderCode, res.specs, res.pdfUrl, res.hasLink);
+          if (res.hasLink && autoNewTabEl.checked) {
+            window.open(res.pdfUrl, '_blank');
           }
-          return response.text();
-        })
-        .then(function(text) {
-          btnEl.disabled = false;
-          btnEl.innerHTML = '🔍 Tìm';
+          addHistory(res.orderCode, res.specs, res.hasLink ? res.pdfUrl : null, true);
+        } else {
+          resultEl.style.display = 'block';
+          titleEl.innerText = '❌ Không tìm thấy';
+          specsEl.innerText = res.message;
+          btnTabEl.style.display = 'none';
+          pdfFrameEl.style.display = 'none';
+          pdfEmptyEl.style.display = 'flex';
+          pdfEmptyEl.innerHTML = '<div style="font-size:40px;">🔴</div><div style="color:#b91c1c;font-weight:600;">' + res.message + '</div>';
+          addHistory(code, '', null, false);
+        }
 
-          var res;
-          try {
-            res = JSON.parse(text);
-          } catch (e) {
-            alert('Google Apps Script chưa trả về JSON chuẩn. Hãy kiểm tra lại quyền truy cập "Bất kỳ ai (Anyone)" và chọn "Phiên bản mới" khi Deploy!');
-            return;
-          }
+        inputEl.value = '';
+        inputEl.focus();
+      };
 
-          if (res.success) {
-            displayOrder(res.orderCode, res.specs, res.pdfUrl, res.hasLink);
-            if (res.hasLink && autoNewTabEl.checked) {
-              window.open(res.pdfUrl, '_blank');
-            }
-            addHistory(res.orderCode, res.specs, res.hasLink ? res.pdfUrl : null, true);
-          } else {
-            resultEl.style.display = 'block';
-            titleEl.innerText = '❌ Không tìm thấy';
-            specsEl.innerText = res.message;
-            btnTabEl.style.display = 'none';
-            pdfFrameEl.style.display = 'none';
-            pdfEmptyEl.style.display = 'flex';
-            pdfEmptyEl.innerHTML = '<div style="font-size:40px;">🔴</div><div style="color:#b91c1c;font-weight:600;">' + res.message + '</div>';
-            addHistory(code, '', null, false);
-          }
+      scriptTag.onerror = function() {
+        cleanup();
+        btnEl.disabled = false;
+        btnEl.innerHTML = '🔍 Tìm';
+        alert('Không thể tải dữ liệu từ Google Apps Script.\nKiểm tra lại link Web App và quyền truy cập "Bất kỳ ai (Anyone)"!');
+      };
 
-          inputEl.value = '';
-          inputEl.focus();
-        })
-        .catch(function(err) {
-          btnEl.disabled = false;
-          btnEl.innerHTML = '🔍 Tìm';
-          alert('Lỗi kết nối tới Google Sheet: ' + err.message + '\n(Kiểm tra lại link Web App /exec và quyền Bất kỳ ai)');
-          inputEl.focus();
-        });
+      var sep = cleanApiUrl.indexOf('?') === -1 ? '?' : '&';
+      scriptTag.src = cleanApiUrl + sep + 'code=' + encodeURIComponent(code) + '&callback=' + callbackName;
+      document.body.appendChild(scriptTag);
     }
 
     function toggleCamera() {
