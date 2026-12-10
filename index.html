@@ -5,7 +5,6 @@
   <title>NTH - Tra Cứu & Quét Mã PDF Thiết Kế</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
-  <!-- Neo chuẩn 100% chiều ngang màn hình điện thoại, không trôi lệch tiêu đề nhưng vẫn cho phép zoom -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -48,7 +47,7 @@
     #cameraOverlay { display: none; margin-top: 10px; border: 2px solid #059669; border-radius: 8px; overflow: hidden; background: #000; position: relative; width: 100%; }
     #cameraView { width: 100%; min-height: 220px; }
     .scan-hint { color: #fef08a; font-size: 11px; text-align: center; padding: 5px; background: #1e293b; font-weight: 500; }
-    .cam-controls { display: flex; gap: 6px; padding: 6px; background: #0f172a; }
+    .cam-controls { display: flex; gap: 6px; padding: 6px; background: #0f172a; border-bottom: 1px solid #334155; }
     .cam-controls .btn { flex: 1; padding: 9px; font-size: 12px; }
     
     .result-box { display: none; margin-top: 10px; }
@@ -119,11 +118,11 @@
 
         <div id="cameraOverlay">
           <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách ~15cm)</div>
-          <div id="cameraView"></div>
           <div class="cam-controls">
             <button id="flashBtn" class="btn btn-flash" style="display:none;" onclick="toggleFlash()">🔦 Bật đèn</button>
             <button class="btn btn-danger" onclick="stopCamera()">✖ Đóng Camera</button>
           </div>
+          <div id="cameraView"></div>
         </div>
 
         <div class="options-row">
