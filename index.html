@@ -36,7 +36,8 @@
     .btn-primary:hover { background: #1d4ed8; }
     .btn-camera { flex: 1.4; background: #059669; color: #fff; }
     .btn-camera:hover { background: #047857; }
-    .btn-snap { flex: 0 0 44px; background: #e2e8f0; color: #334155; font-size: 16px; padding: 0; }
+    .btn-snap { flex: 0.9; background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1; }
+    .btn-snap:hover { background: #cbd5e1; }
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-flash { background: #f59e0b; color: #0f172a; }
     .btn-flash.active { background: #fef08a; box-shadow: 0 0 8px #f59e0b; }
@@ -110,10 +111,11 @@
         <div class="btn-group">
           <button id="searchBtn" class="btn btn-primary" onclick="handleSearch()">🔍 Tìm</button>
           <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã</button>
-          <button id="snapBtn" class="btn btn-snap" title="Chụp ảnh nếu cam mờ" onclick="triggerNativeCamera()">📸</button>
+          <button id="snapBtn" class="btn btn-snap" title="Chọn ảnh mã vạch từ máy" onclick="triggerNativeCamera()">🖼️ Ảnh</button>
         </div>
 
-        <input type="file" id="nativeCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleNativePhoto(event)">
+        <!-- Bỏ capture="environment" để mở trình duyệt file / thư viện ảnh -->
+        <input type="file" id="nativeCameraInput" accept="image/*" style="display:none;" onchange="handleNativePhoto(event)">
         <div id="fileScanReader" style="display:none;"></div>
 
         <div id="cameraOverlay">
@@ -149,7 +151,6 @@
 
     <div class="right-panel">
       <div class="pdf-container">
-        <!-- Thanh công cụ Zoom PDF -->
         <div id="pdfToolbar" class="pdf-toolbar">
           <div class="zoom-controls">
             <button class="btn-zoom" onclick="changeZoom(-25)">➖</button>
@@ -411,9 +412,20 @@
             flashBtnEl.style.display = 'inline-flex';
           }
         } catch (e) {}
-      }).catch(function(err) {
-        stopCamera();
-        alert('Không thể mở Camera (' + err + '). Vui lòng bấm Cho phép quyền Máy ảnh!');
+      }).catch(function() {
+        // Fallback sang webcam trước nếu mở trên laptop
+        html5QrCode.start(
+          { facingMode: "user" },
+          config,
+          onScanSuccess,
+          onScanError
+        ).then(function() {
+          isCameraRunning = true;
+          document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
+        }).catch(function(err) {
+          stopCamera();
+          alert('Không thể mở Camera (' + err + '). Vui lòng bấm Cho phép quyền Máy ảnh!');
+        });
       });
     }
 
@@ -527,7 +539,7 @@
         fileScanner.scanFile(optimizedFile, false)
           .then(function(decodedText) {
             snapBtnEl.disabled = false;
-            snapBtnEl.innerHTML = '📸';
+            snapBtnEl.innerHTML = '🖼️ Ảnh';
             fileScanner.clear();
 
             playBeep();
@@ -537,9 +549,9 @@
           })
           .catch(function() {
             snapBtnEl.disabled = false;
-            snapBtnEl.innerHTML = '📸';
+            snapBtnEl.innerHTML = '🖼️ Ảnh';
             fileScanner.clear();
-            alert('Không đọc được mã trong ảnh. Hãy đưa cam cách tem ~15cm cho rõ nét!');
+            alert('Không đọc được mã trong ảnh. Hãy chọn ảnh rõ nét hơn!');
           });
       });
     }
