@@ -87,7 +87,7 @@
         <div id="fileScanReader" style="display:none;"></div>
 
         <div id="cameraOverlay">
-          <div class="scan-hint">Lướt ngang mã vạch qua khung sáng (cách ~15cm)</div>
+          <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách ~15cm)</div>
           <div id="cameraView"></div>
           <button class="btn btn-danger" style="margin: 6px; width: calc(100% - 12px); padding: 9px;" onclick="stopCamera()">✖ Đóng Camera</button>
         </div>
@@ -126,7 +126,6 @@
   </div>
 
   <script>
-    // Link Web App Google Apps Script của bạn
     var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwAJ1tBcHpvCoLpX1xcrKlJa1TnQ1IJ5dORwLjPL0e2TVDjuwfAow5ysPaNErYWray0/exec";
 
     var historyItems = [];
@@ -146,13 +145,19 @@
     var isCameraRunning = false;
     var isScanLocked = false;
 
+    // Hỗ trợ đầy đủ các chuẩn mã vạch 1D (vận đơn, mã xưởng) & QR Code
     var SUPPORTED_FORMATS = [
       Html5QrcodeSupportedFormats.CODE_128,
       Html5QrcodeSupportedFormats.CODE_39,
-      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.CODE_93,
+      Html5QrcodeSupportedFormats.ITF,
+      Html5QrcodeSupportedFormats.CODABAR,
       Html5QrcodeSupportedFormats.EAN_13,
       Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.DATA_MATRIX
     ];
 
     function playBeep() {
@@ -201,7 +206,6 @@
       }
     }
 
-    // Gọi API qua JSONP để loại bỏ hoàn toàn lỗi Failed to fetch / CORS
     function handleSearch() {
       var code = inputEl.value.trim();
       if (!code) {
@@ -291,7 +295,7 @@
       if (!html5QrCode) {
         html5QrCode = new Html5Qrcode("cameraView", {
           formatsToSupport: SUPPORTED_FORMATS,
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+          useBarCodeDetectorIfSupported: true
         });
       }
 
@@ -300,7 +304,7 @@
         qrbox: function(viewfinderWidth, viewfinderHeight) {
           return {
             width: Math.floor(viewfinderWidth * 0.90),
-            height: Math.floor(viewfinderHeight * 0.42)
+            height: Math.floor(viewfinderHeight * 0.50)
           };
         },
         videoConstraints: {
@@ -405,7 +409,7 @@
       resizeImageFile(rawFile, 1000, function(optimizedFile) {
         var fileScanner = new Html5Qrcode("fileScanReader", {
           formatsToSupport: SUPPORTED_FORMATS,
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+          useBarCodeDetectorIfSupported: true
         });
 
         fileScanner.scanFile(optimizedFile, false)
