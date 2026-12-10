@@ -31,6 +31,8 @@
     .btn-camera:hover { background: #047857; }
     .btn-snap { flex: 0 0 44px; background: #e2e8f0; color: #334155; font-size: 16px; padding: 0; }
     .btn-danger { background: #dc2626; color: #fff; }
+    .btn-flash { background: #f59e0b; color: #0f172a; }
+    .btn-flash.active { background: #fef08a; box-shadow: 0 0 8px #f59e0b; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     
     .options-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; margin-top: 8px; }
@@ -38,6 +40,8 @@
     #cameraOverlay { display: none; margin-top: 10px; border: 2px solid #059669; border-radius: 8px; overflow: hidden; background: #000; position: relative; }
     #cameraView { width: 100%; min-height: 220px; }
     .scan-hint { color: #fef08a; font-size: 11px; text-align: center; padding: 5px; background: #1e293b; font-weight: 500; }
+    .cam-controls { display: flex; gap: 6px; padding: 6px; background: #0f172a; }
+    .cam-controls .btn { flex: 1; padding: 9px; font-size: 12px; }
     
     .result-box { display: none; margin-top: 10px; }
     .result-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #1e293b; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
@@ -89,7 +93,10 @@
         <div id="cameraOverlay">
           <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách ~15cm)</div>
           <div id="cameraView"></div>
-          <button class="btn btn-danger" style="margin: 6px; width: calc(100% - 12px); padding: 9px;" onclick="stopCamera()">✖ Đóng Camera</button>
+          <div class="cam-controls">
+            <button id="flashBtn" class="btn btn-flash" style="display:none;" onclick="toggleFlash()">🔦 Bật đèn</button>
+            <button class="btn btn-danger" onclick="stopCamera()">✖ Đóng Camera</button>
+          </div>
         </div>
 
         <div class="options-row">
@@ -132,6 +139,7 @@
     var inputEl = document.getElementById('orderInput');
     var btnEl = document.getElementById('searchBtn');
     var snapBtnEl = document.getElementById('snapBtn');
+    var flashBtnEl = document.getElementById('flashBtn');
     var resultEl = document.getElementById('resultBox');
     var specsEl = document.getElementById('specsText');
     var titleEl = document.getElementById('orderTitle');
@@ -144,8 +152,8 @@
     var html5QrCode = null;
     var isCameraRunning = false;
     var isScanLocked = false;
+    var isFlashOn = false;
 
-    // Hỗ trợ đầy đủ các chuẩn mã vạch 1D (vận đơn, mã xưởng) & QR Code
     var SUPPORTED_FORMATS = [
       Html5QrcodeSupportedFormats.CODE_128,
       Html5QrcodeSupportedFormats.CODE_39,
@@ -291,6 +299,10 @@
       var overlay = document.getElementById('cameraOverlay');
       overlay.style.display = 'block';
       isScanLocked = false;
+      isFlashOn = false;
+      flashBtnEl.style.display = 'none';
+      flashBtnEl.classList.remove('active');
+      flashBtnEl.innerText = '🔦 Bật đèn';
 
       if (!html5QrCode) {
         html5QrCode = new Html5Qrcode("cameraView", {
@@ -323,9 +335,36 @@
       ).then(function() {
         isCameraRunning = true;
         document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
+
+        // Kiểm tra thiết bị có hỗ trợ đèn Flash (torch) không thì mới hiện nút
+        try {
+          var caps = html5QrCode.getRunningTrackCapabilities();
+          if (caps && caps.torch) {
+            flashBtnEl.style.display = 'inline-flex';
+          }
+        } catch (e) {}
       }).catch(function(err) {
         stopCamera();
         alert('Không thể mở Camera (' + err + '). Vui lòng bấm Cho phép quyền Máy ảnh!');
+      });
+    }
+
+    function toggleFlash() {
+      if (!html5QrCode || !isCameraRunning) return;
+      isFlashOn = !isFlashOn;
+      html5QrCode.applyVideoConstraints({
+        advanced: [{ torch: isFlashOn }]
+      }).then(function() {
+        if (isFlashOn) {
+          flashBtnEl.classList.add('active');
+          flashBtnEl.innerText = '💡 Tắt đèn';
+        } else {
+          flashBtnEl.classList.remove('active');
+          flashBtnEl.innerText = '🔦 Bật đèn';
+        }
+      }).catch(function() {
+        isFlashOn = false;
+        alert('Thiết bị này không hỗ trợ bật đèn Flash qua trình duyệt.');
       });
     }
 
@@ -345,6 +384,11 @@
 
     function stopCamera() {
       var overlay = document.getElementById('cameraOverlay');
+      isFlashOn = false;
+      flashBtnEl.style.display = 'none';
+      flashBtnEl.classList.remove('active');
+      flashBtnEl.innerText = '🔦 Bật đèn';
+
       if (html5QrCode && isCameraRunning) {
         html5QrCode.stop().then(function() {
           isCameraRunning = false;
