@@ -45,11 +45,13 @@
     
     .options-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; margin-top: 8px; }
     
+    /* Khung camera thu gọn vừa tầm mắt */
     #cameraOverlay { display: none; margin-top: 10px; border: 2px solid #059669; border-radius: 8px; overflow: hidden; background: #000; position: relative; width: 100%; }
-    #cameraView { width: 100%; min-height: 220px; }
+    #cameraView { width: 100%; max-height: 170px; overflow: hidden; }
+    #cameraView video { width: 100% !important; height: 170px !important; object-fit: cover !important; }
     .scan-hint { color: #fef08a; font-size: 11px; text-align: center; padding: 5px; background: #1e293b; font-weight: 500; }
     .cam-controls { display: flex; gap: 6px; padding: 6px; background: #0f172a; border-bottom: 1px solid #334155; }
-    .cam-controls .btn { flex: 1; padding: 9px; font-size: 12px; }
+    .cam-controls .btn { flex: 1; padding: 8px; font-size: 12px; }
     
     .result-box { display: none; margin-top: 10px; }
     .result-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #1e293b; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
@@ -114,7 +116,6 @@
           <button id="snapBtn" class="btn btn-snap" title="Chọn ảnh mã vạch từ máy" onclick="triggerNativeCamera()">🖼️ Ảnh</button>
         </div>
 
-        <!-- Bỏ capture="environment" để mở trình duyệt file / thư viện ảnh -->
         <input type="file" id="nativeCameraInput" accept="image/*" style="display:none;" onchange="handleNativePhoto(event)">
         <div id="fileScanReader" style="display:none;"></div>
 
@@ -385,8 +386,8 @@
         fps: 25,
         qrbox: function(viewfinderWidth, viewfinderHeight) {
           return {
-            width: Math.floor(viewfinderWidth * 0.90),
-            height: Math.floor(viewfinderHeight * 0.50)
+            width: Math.floor(viewfinderWidth * 0.88),
+            height: Math.min(90, Math.floor(viewfinderHeight * 0.55))
           };
         },
         videoConstraints: {
