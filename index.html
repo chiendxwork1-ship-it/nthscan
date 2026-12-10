@@ -45,7 +45,6 @@
     
     .options-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; margin-top: 8px; }
     
-    /* Khung camera nguyên bản chưa co cắt nhỏ */
     #cameraOverlay { display: none; margin-top: 10px; border: 2px solid #059669; border-radius: 8px; overflow: hidden; background: #000; position: relative; width: 100%; }
     #cameraView { width: 100%; min-height: 220px; }
     .scan-hint { color: #fef08a; font-size: 11px; text-align: center; padding: 5px; background: #1e293b; font-weight: 500; }
@@ -115,6 +114,7 @@
           <button id="snapBtn" class="btn btn-snap" title="Chọn ảnh mã vạch từ máy" onclick="triggerNativeCamera()">🖼️ Ảnh</button>
         </div>
 
+        <!-- Bỏ capture="environment" để mở trình duyệt file / thư viện ảnh -->
         <input type="file" id="nativeCameraInput" accept="image/*" style="display:none;" onchange="handleNativePhoto(event)">
         <div id="fileScanReader" style="display:none;"></div>
 
@@ -413,6 +413,7 @@
           }
         } catch (e) {}
       }).catch(function() {
+        // Fallback sang webcam trước nếu mở trên laptop
         html5QrCode.start(
           { facingMode: "user" },
           config,
