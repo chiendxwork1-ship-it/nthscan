@@ -127,7 +127,7 @@
 
   <script>
     // ========================================================
-    // DÁN LINK WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO DƯỚI ĐÂY
+    // DÁN LINK WEB APP GOOGLE APPS SCRIPT (/exec) VÀO DƯỚI ĐÂY
     // ========================================================
     var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwAJ1tBcHpvCoLpX1xcrKlJa1TnQ1IJ5dORwLjPL0e2TVDjuwfAow5ysPaNErYWray0/exec";
 
@@ -218,13 +218,29 @@
       btnEl.disabled = true;
       btnEl.innerHTML = '<span class="spinner"></span>';
 
-      fetch(GAS_API_URL + '?code=' + encodeURIComponent(code))
+      var requestUrl = GAS_API_URL + (GAS_API_URL.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(code);
+
+      fetch(requestUrl, {
+        method: 'GET',
+        redirect: 'follow'
+      })
         .then(function(response) {
-          return response.json();
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+          return response.text();
         })
-        .then(function(res) {
+        .then(function(text) {
           btnEl.disabled = false;
           btnEl.innerHTML = '🔍 Tìm';
+
+          var res;
+          try {
+            res = JSON.parse(text);
+          } catch (e) {
+            alert('Google Apps Script chưa trả về JSON chuẩn. Hãy kiểm tra lại quyền truy cập "Bất kỳ ai (Anyone)" và chọn "Phiên bản mới" khi Deploy!');
+            return;
+          }
 
           if (res.success) {
             displayOrder(res.orderCode, res.specs, res.pdfUrl, res.hasLink);
@@ -249,7 +265,7 @@
         .catch(function(err) {
           btnEl.disabled = false;
           btnEl.innerHTML = '🔍 Tìm';
-          alert('Lỗi kết nối tới Google Sheet: ' + err.message);
+          alert('Lỗi kết nối tới Google Sheet: ' + err.message + '\n(Kiểm tra lại link Web App /exec và quyền Bất kỳ ai)');
           inputEl.focus();
         });
     }
