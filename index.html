@@ -17,7 +17,6 @@
     .left-panel { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
     .right-panel { flex: 1; min-width: 0; width: 100%; }
     
-    /* Khu vực Header + Logo NTH */
     .header { background: #1e293b; color: #fff; padding: 12px 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); width: 100%; }
     .header-brand { display: flex; align-items: center; justify-content: center; gap: 10px; }
     .header-logo { height: 42px; width: auto; max-width: 115px; object-fit: contain; border-radius: 6px; background: #ffffff; padding: 5px 8px; flex-shrink: 0; }
@@ -45,10 +44,10 @@
     
     .options-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; margin-top: 8px; }
     
-    /* Khung camera thu gọn vừa tầm mắt */
+    /* Giữ đúng tỷ lệ video để không lệch tọa độ quét mã */
     #cameraOverlay { display: none; margin-top: 10px; border: 2px solid #059669; border-radius: 8px; overflow: hidden; background: #000; position: relative; width: 100%; }
-    #cameraView { width: 100%; max-height: 170px; overflow: hidden; }
-    #cameraView video { width: 100% !important; height: 170px !important; object-fit: cover !important; }
+    #cameraView { width: 100%; background: #000; }
+    #cameraView video { width: 100% !important; height: auto !important; display: block; }
     .scan-hint { color: #fef08a; font-size: 11px; text-align: center; padding: 5px; background: #1e293b; font-weight: 500; }
     .cam-controls { display: flex; gap: 6px; padding: 6px; background: #0f172a; border-bottom: 1px solid #334155; }
     .cam-controls .btn { flex: 1; padding: 8px; font-size: 12px; }
@@ -60,7 +59,6 @@
     
     .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
     
-    /* Thanh công cụ Zoom PDF */
     .pdf-container { background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; padding: 8px; width: 100%; height: 93vh; display: flex; flex-direction: column; }
     .pdf-toolbar { display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; }
     .zoom-controls { display: flex; align-items: center; gap: 6px; }
@@ -68,7 +66,6 @@
     .btn-zoom:active { background: #cbd5e1; }
     .zoom-label { font-size: 12px; font-weight: 700; color: #334155; min-width: 44px; text-align: center; }
     
-    /* Vùng cuộn khi phóng to khung PDF */
     .pdf-scroll-wrapper { flex: 1; width: 100%; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; background: #f1f5f9; position: relative; }
     .pdf-frame { width: 100%; height: 100%; border: none; display: block; transform-origin: 0 0; }
     .pdf-empty { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #94a3b8; font-size: 14px; font-style: italic; font-weight: 500; flex-direction: column; gap: 10px; text-align: center; padding: 16px; }
@@ -120,7 +117,7 @@
         <div id="fileScanReader" style="display:none;"></div>
 
         <div id="cameraOverlay">
-          <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách ~15cm)</div>
+          <div class="scan-hint">Đưa mã QR / mã vạch vào khung camera</div>
           <div class="cam-controls">
             <button id="flashBtn" class="btn btn-flash" style="display:none;" onclick="toggleFlash()">🔦 Bật đèn</button>
             <button class="btn btn-danger" onclick="stopCamera()">✖ Đóng Camera</button>
@@ -201,20 +198,6 @@
     var isCameraRunning = false;
     var isScanLocked = false;
     var isFlashOn = false;
-
-    var SUPPORTED_FORMATS = [
-      Html5QrcodeSupportedFormats.CODE_128,
-      Html5QrcodeSupportedFormats.CODE_39,
-      Html5QrcodeSupportedFormats.CODE_93,
-      Html5QrcodeSupportedFormats.ITF,
-      Html5QrcodeSupportedFormats.CODABAR,
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A,
-      Html5QrcodeSupportedFormats.UPC_E,
-      Html5QrcodeSupportedFormats.QR_CODE,
-      Html5QrcodeSupportedFormats.DATA_MATRIX
-    ];
 
     function applyZoom() {
       zoomTextEl.innerText = currentZoom + '%';
@@ -376,26 +359,16 @@
       flashBtnEl.innerText = '🔦 Bật đèn';
 
       if (!html5QrCode) {
+        // Dùng bộ giải mã ZXing mặc định (useBarCodeDetectorIfSupported: false) và hỗ trợ toàn bộ định dạng
         html5QrCode = new Html5Qrcode("cameraView", {
-          formatsToSupport: SUPPORTED_FORMATS,
-          useBarCodeDetectorIfSupported: true
+          useBarCodeDetectorIfSupported: false
         });
       }
 
+      // Không giới hạn qrbox để quét toàn bộ khung hình camera, tránh lệch vùng quét
       var config = { 
-        fps: 25,
-        qrbox: function(viewfinderWidth, viewfinderHeight) {
-          return {
-            width: Math.floor(viewfinderWidth * 0.88),
-            height: Math.min(90, Math.floor(viewfinderHeight * 0.55))
-          };
-        },
-        videoConstraints: {
-          facingMode: "environment",
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          advanced: [{ focusMode: "continuous" }]
-        }
+        fps: 20,
+        aspectRatio: 1.5
       };
 
       html5QrCode.start(
@@ -414,7 +387,6 @@
           }
         } catch (e) {}
       }).catch(function() {
-        // Fallback sang webcam trước nếu mở trên laptop
         html5QrCode.start(
           { facingMode: "user" },
           config,
@@ -533,8 +505,7 @@
 
       resizeImageFile(rawFile, 1000, function(optimizedFile) {
         var fileScanner = new Html5Qrcode("fileScanReader", {
-          formatsToSupport: SUPPORTED_FORMATS,
-          useBarCodeDetectorIfSupported: true
+          useBarCodeDetectorIfSupported: false
         });
 
         fileScanner.scanFile(optimizedFile, false)
