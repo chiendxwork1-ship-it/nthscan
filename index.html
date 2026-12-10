@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>NTH - Tra Cứu & Quét Mã PDF Thiết Kế</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', sans-serif; }
+    body { background-color: #f1f5f9; color: #0f172a; padding: 12px; }
+    
+    .main-layout { display: flex; gap: 14px; align-items: flex-start; }
+    .left-panel { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+    .right-panel { flex: 1; min-width: 0; }
+    
+    .header { background: #1e293b; color: #fff; padding: 14px 16px; border-radius: 10px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .header h1 { font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .header p { font-size: 12px; opacity: 0.8; }
+    
+    .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); border: 1px solid #cbd5e1; }
+    
+    .input-box { width: 100%; padding: 12px 14px; font-size: 15px; border: 2px solid #2563eb; border-radius: 8px; outline: none; font-weight: 600; margin-bottom: 8px; }
+    .input-box:focus { box-shadow: 0 0 0 3px rgba(37,99,235,0.2); }
+    
+    .btn-group { display: flex; gap: 6px; }
+    .btn { padding: 12px 10px; font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .btn-primary { flex: 1; background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-camera { flex: 1.4; background: #059669; color: #fff; }
+    .btn-camera:hover { background: #047857; }
+    .btn-snap { flex: 0 0 44px; background: #e2e8f0; color: #334155; font-size: 16px; padding: 0; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    
+    .options-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; margin-top: 8px; }
+    
+    #cameraOverlay { display: none; margin-top: 10px; border: 2px solid #059669; border-radius: 8px; overflow: hidden; background: #000; position: relative; }
+    #cameraView { width: 100%; min-height: 220px; }
+    .scan-hint { color: #fef08a; font-size: 11px; text-align: center; padding: 5px; background: #1e293b; font-weight: 500; }
+    
+    .result-box { display: none; margin-top: 10px; }
+    .result-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #1e293b; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    
+    .specs-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.6; color: #334155; white-space: pre-wrap; font-weight: 500; max-height: 380px; overflow-y: auto; }
+    
+    .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 600; }
+    
+    .pdf-container { background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; padding: 10px; height: 93vh; display: flex; flex-direction: column; }
+    .pdf-frame { width: 100%; height: 100%; border: none; border-radius: 6px; background: #f1f5f9; }
+    .pdf-empty { display: flex; height: 100%; align-items: center; justify-content: center; color: #94a3b8; font-size: 15px; font-style: italic; font-weight: 500; flex-direction: column; gap: 10px; text-align: center; }
+    
+    .history-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155; text-transform: uppercase; }
+    .history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px; }
+    .history-item:last-child { border-bottom: none; }
+    .history-link { color: #2563eb; font-weight: 600; cursor: pointer; background: none; border: none; font-size: 12px; }
+    
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 900px) {
+      .main-layout { flex-direction: column; }
+      .left-panel { width: 100%; }
+      .pdf-container { height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="main-layout">
+    <div class="left-panel">
+      <div class="header">
+        <h1>NTH - Scan Order PDF</h1>
+        <p>Dùng súng bắn mã hoặc Camera điện thoại</p>
+      </div>
+
+      <div class="card">
+        <input type="text" id="orderInput" class="input-box" placeholder="Bắn mã vạch hoặc bấm Quét mã..." autofocus autocomplete="off">
+        
+        <div class="btn-group">
+          <button id="searchBtn" class="btn btn-primary" onclick="handleSearch()">🔍 Tìm</button>
+          <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã</button>
+          <button id="snapBtn" class="btn btn-snap" title="Chụp ảnh nếu cam mờ" onclick="triggerNativeCamera()">📸</button>
+        </div>
+
+        <input type="file" id="nativeCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleNativePhoto(event)">
+        <div id="fileScanReader" style="display:none;"></div>
+
+        <div id="cameraOverlay">
+          <div class="scan-hint">Lướt ngang mã vạch qua khung sáng (cách ~15cm)</div>
+          <div id="cameraView"></div>
+          <button class="btn btn-danger" style="margin: 6px; width: calc(100% - 12px); padding: 9px;" onclick="stopCamera()">✖ Đóng Camera</button>
+        </div>
+
+        <div class="options-row">
+          <input type="checkbox" id="autoNewTab">
+          <label for="autoNewTab">Mở đồng thời tab riêng</label>
+        </div>
+
+        <div id="resultBox" class="result-box">
+          <div class="result-title">
+            <span id="orderTitle">#...</span>
+            <a id="btnNewTab" href="#" target="_blank" class="btn-tab" style="display:none;">↗ Tab riêng</a>
+          </div>
+          <div id="specsText" class="specs-card"></div>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;">
+        <div class="history-title">🕒 Lịch sử quét gần đây</div>
+        <div id="historyList">
+          <div style="color: #94a3b8; font-size: 12px; font-style: italic; text-align: center; padding: 6px;">Chưa có đơn hàng nào.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div class="pdf-container">
+        <div id="pdfEmptyState" class="pdf-empty">
+          <div style="font-size: 40px;">📂</div>
+          <div>Bắn mã vạch hoặc bấm <b>Quét mã</b> bằng điện thoại.<br>File PDF thiết kế sẽ hiển thị tại đây.</div>
+        </div>
+        <iframe id="pdfFrame" class="pdf-frame" style="display:none;" allow="autoplay"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========================================================
+    // DÁN LINK WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO DƯỚI ĐÂY
+    // ========================================================
+    var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwAJ1tBcHpvCoLpX1xcrKlJa1TnQ1IJ5dORwLjPL0e2TVDjuwfAow5ysPaNErYWray0/exec";
+
+    var historyItems = [];
+    var inputEl = document.getElementById('orderInput');
+    var btnEl = document.getElementById('searchBtn');
+    var snapBtnEl = document.getElementById('snapBtn');
+    var resultEl = document.getElementById('resultBox');
+    var specsEl = document.getElementById('specsText');
+    var titleEl = document.getElementById('orderTitle');
+    var btnTabEl = document.getElementById('btnNewTab');
+    var pdfFrameEl = document.getElementById('pdfFrame');
+    var pdfEmptyEl = document.getElementById('pdfEmptyState');
+    var historyEl = document.getElementById('historyList');
+    var autoNewTabEl = document.getElementById('autoNewTab');
+
+    var html5QrCode = null;
+    var isCameraRunning = false;
+    var isScanLocked = false;
+
+    var SUPPORTED_FORMATS = [
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A
+    ];
+
+    function playBeep() {
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1800, ctx.currentTime);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      } catch (e) {}
+    }
+
+    inputEl.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleSearch();
+    });
+
+    function toEmbedUrl(url) {
+      var m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m && url.indexOf('/folders/') === -1) {
+        return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+      }
+      return url;
+    }
+
+    function displayOrder(orderCode, specs, pdfUrl, hasLink) {
+      resultEl.style.display = 'block';
+      titleEl.innerText = 'Đơn hàng: #' + orderCode;
+      specsEl.innerText = specs || 'Không có ghi chú quy cách.';
+
+      if (hasLink) {
+        btnTabEl.href = pdfUrl;
+        btnTabEl.style.display = 'inline-block';
+        pdfFrameEl.src = toEmbedUrl(pdfUrl);
+        pdfFrameEl.style.display = 'block';
+        pdfEmptyEl.style.display = 'none';
+      } else {
+        btnTabEl.style.display = 'none';
+        pdfFrameEl.style.display = 'none';
+        pdfEmptyEl.style.display = 'flex';
+        pdfEmptyEl.innerHTML = '<div style="font-size:40px;">⚠️</div><div style="color:#b91c1c;font-weight:600;">Đơn hàng #' + orderCode + ' chưa có link PDF thiết kế.</div>';
+      }
+    }
+
+    function handleSearch() {
+      var code = inputEl.value.trim();
+      if (!code) {
+        inputEl.focus();
+        return;
+      }
+
+      if (!GAS_API_URL || GAS_API_URL.indexOf("http") !== 0) {
+        alert("Bạn chưa dán link Google Apps Script vào biến GAS_API_URL!");
+        return;
+      }
+
+      btnEl.disabled = true;
+      btnEl.innerHTML = '<span class="spinner"></span>';
+
+      fetch(GAS_API_URL + '?code=' + encodeURIComponent(code))
+        .then(function(response) {
+          return response.json();
+        })
+        .then(function(res) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = '🔍 Tìm';
+
+          if (res.success) {
+            displayOrder(res.orderCode, res.specs, res.pdfUrl, res.hasLink);
+            if (res.hasLink && autoNewTabEl.checked) {
+              window.open(res.pdfUrl, '_blank');
+            }
+            addHistory(res.orderCode, res.specs, res.hasLink ? res.pdfUrl : null, true);
+          } else {
+            resultEl.style.display = 'block';
+            titleEl.innerText = '❌ Không tìm thấy';
+            specsEl.innerText = res.message;
+            btnTabEl.style.display = 'none';
+            pdfFrameEl.style.display = 'none';
+            pdfEmptyEl.style.display = 'flex';
+            pdfEmptyEl.innerHTML = '<div style="font-size:40px;">🔴</div><div style="color:#b91c1c;font-weight:600;">' + res.message + '</div>';
+            addHistory(code, '', null, false);
+          }
+
+          inputEl.value = '';
+          inputEl.focus();
+        })
+        .catch(function(err) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = '🔍 Tìm';
+          alert('Lỗi kết nối tới Google Sheet: ' + err.message);
+          inputEl.focus();
+        });
+    }
+
+    function toggleCamera() {
+      if (isCameraRunning) {
+        stopCamera();
+      } else {
+        startCamera();
+      }
+    }
+
+    function startCamera() {
+      var overlay = document.getElementById('cameraOverlay');
+      overlay.style.display = 'block';
+      isScanLocked = false;
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("cameraView", {
+          formatsToSupport: SUPPORTED_FORMATS,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+        });
+      }
+
+      var config = { 
+        fps: 25,
+        qrbox: function(viewfinderWidth, viewfinderHeight) {
+          return {
+            width: Math.floor(viewfinderWidth * 0.90),
+            height: Math.floor(viewfinderHeight * 0.42)
+          };
+        },
+        videoConstraints: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          advanced: [{ focusMode: "continuous" }]
+        }
+      };
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        onScanSuccess,
+        onScanError
+      ).then(function() {
+        isCameraRunning = true;
+        document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
+      }).catch(function(err) {
+        stopCamera();
+        alert('Không thể mở Camera (' + err + '). Vui lòng bấm Cho phép quyền Máy ảnh!');
+      });
+    }
+
+    function onScanSuccess(decodedText) {
+      if (isScanLocked) return;
+      isScanLocked = true;
+
+      playBeep();
+      if (navigator.vibrate) navigator.vibrate(100);
+
+      inputEl.value = decodedText;
+      stopCamera();
+      handleSearch();
+    }
+
+    function onScanError() {}
+
+    function stopCamera() {
+      var overlay = document.getElementById('cameraOverlay');
+      if (html5QrCode && isCameraRunning) {
+        html5QrCode.stop().then(function() {
+          isCameraRunning = false;
+          overlay.style.display = 'none';
+          document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
+        }).catch(function() {
+          overlay.style.display = 'none';
+          isCameraRunning = false;
+          document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
+        });
+      } else {
+        overlay.style.display = 'none';
+        isCameraRunning = false;
+        document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
+      }
+    }
+
+    function triggerNativeCamera() {
+      if (isCameraRunning) stopCamera();
+      var fileInput = document.getElementById('nativeCameraInput');
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    function resizeImageFile(file, maxDim, callback) {
+      var reader = new FileReader();
+      reader.onload = function(event) {
+        var img = new Image();
+        img.onload = function() {
+          var w = img.width;
+          var h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round(h * maxDim / w);
+              w = maxDim;
+            } else {
+              w = Math.round(w * maxDim / h);
+              h = maxDim;
+            }
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(function(blob) {
+            callback(new File([blob], "scan.jpg", { type: "image/jpeg" }));
+          }, 'image/jpeg', 0.92);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleNativePhoto(e) {
+      if (!e.target.files || e.target.files.length === 0) return;
+      var rawFile = e.target.files[0];
+
+      snapBtnEl.disabled = true;
+      snapBtnEl.innerHTML = '<span class="spinner" style="border-color:#334155;border-top-color:transparent;"></span>';
+
+      resizeImageFile(rawFile, 1000, function(optimizedFile) {
+        var fileScanner = new Html5Qrcode("fileScanReader", {
+          formatsToSupport: SUPPORTED_FORMATS,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+        });
+
+        fileScanner.scanFile(optimizedFile, false)
+          .then(function(decodedText) {
+            snapBtnEl.disabled = false;
+            snapBtnEl.innerHTML = '📸';
+            fileScanner.clear();
+
+            playBeep();
+            if (navigator.vibrate) navigator.vibrate(100);
+            inputEl.value = decodedText;
+            handleSearch();
+          })
+          .catch(function() {
+            snapBtnEl.disabled = false;
+            snapBtnEl.innerHTML = '📸';
+            fileScanner.clear();
+            alert('Không đọc được mã trong ảnh. Hãy đưa cam cách tem ~15cm cho rõ nét!');
+          });
+      });
+    }
+
+    function addHistory(code, specs, url, success) {
+      historyItems.unshift({ code: code, specs: specs, url: url, success: success, time: new Date().toLocaleTimeString('vi-VN') });
+      if (historyItems.length > 8) historyItems.pop();
+
+      var html = '';
+      historyItems.forEach(function(item, idx) {
+        html += '<div class="history-item">';
+        html += '<span>' + (item.success ? '🟢' : '🔴') + ' <b>#' + item.code + '</b> <span style="color:#94a3b8">(' + item.time + ')</span></span>';
+        if (item.url) {
+          html += '<button class="history-link" onclick="previewFromHistory(' + idx + ')">👁️ Xem</button>';
+        } else {
+          html += '<span style="color:#cbd5e1;">N/A</span>';
+        }
+        html += '</div>';
+      });
+      historyEl.innerHTML = html;
+    }
+
+    function previewFromHistory(idx) {
+      var item = historyItems[idx];
+      if (item && item.url) {
+        displayOrder(item.code, item.specs, item.url, true);
+        inputEl.focus();
+      }
+    }
+  </script>
+</body>
+</html>
