@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <title>NTH - Tra Cứu & Quét Mã PDF Thiết Kế</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- Mở khóa zoom cảm ứng 2 ngón tay -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
@@ -50,8 +51,17 @@
     
     .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
     
+    /* Thanh công cụ Zoom PDF */
     .pdf-container { background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; padding: 8px; width: 100%; height: 93vh; display: flex; flex-direction: column; }
-    .pdf-frame { width: 100%; height: 100%; border: none; border-radius: 6px; background: #f1f5f9; display: block; }
+    .pdf-toolbar { display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; }
+    .zoom-controls { display: flex; align-items: center; gap: 6px; }
+    .btn-zoom { background: #e2e8f0; color: #0f172a; border: none; border-radius: 6px; padding: 6px 12px; font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-zoom:active { background: #cbd5e1; }
+    .zoom-label { font-size: 12px; font-weight: 700; color: #334155; min-width: 44px; text-align: center; }
+    
+    /* Vùng cuộn khi phóng to khung PDF */
+    .pdf-scroll-wrapper { flex: 1; width: 100%; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; background: #f1f5f9; position: relative; }
+    .pdf-frame { width: 100%; height: 100%; border: none; display: block; transform-origin: 0 0; }
     .pdf-empty { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #94a3b8; font-size: 14px; font-style: italic; font-weight: 500; flex-direction: column; gap: 10px; text-align: center; padding: 16px; }
     
     .history-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155; text-transform: uppercase; }
@@ -62,7 +72,6 @@
     .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Tối ưu giao diện trên Điện thoại: Căng tràn 100% chiều ngang, đẩy Lịch sử xuống dưới khung PDF */
     @media (max-width: 900px) {
       body { padding: 8px; }
       .main-layout { flex-direction: column; gap: 10px; }
@@ -71,7 +80,7 @@
       .scan-card { order: 2; }
       .right-panel { order: 3; width: 100%; }
       .history-card { order: 4; }
-      .pdf-container { height: 75vh; padding: 6px; }
+      .pdf-container { height: 78vh; padding: 6px; }
     }
   </style>
 </head>
@@ -113,7 +122,7 @@
         <div id="resultBox" class="result-box">
           <div class="result-title">
             <span id="orderTitle">#...</span>
-            <a id="btnNewTab" href="#" target="_blank" class="btn-tab" style="display:none;">↗ Mở toàn màn hình</a>
+            <a id="btnNewTab" href="#" target="_blank" class="btn-tab" style="display:none;">↗ Tab riêng</a>
           </div>
           <div id="specsText" class="specs-card"></div>
         </div>
@@ -129,11 +138,25 @@
 
     <div class="right-panel">
       <div class="pdf-container">
+        <!-- Thanh công cụ Zoom PDF -->
+        <div id="pdfToolbar" class="pdf-toolbar">
+          <div class="zoom-controls">
+            <button class="btn-zoom" onclick="changeZoom(-25)">➖</button>
+            <span id="zoomLevelText" class="zoom-label">100%</span>
+            <button class="btn-zoom" onclick="changeZoom(25)">➕</button>
+            <button class="btn-zoom" onclick="resetZoom()" style="font-size:11px; padding:6px 8px;">Vừa khung</button>
+          </div>
+          <a id="btnToolbarFull" href="#" target="_blank" class="btn-tab">↗ Mở gốc</a>
+        </div>
+
         <div id="pdfEmptyState" class="pdf-empty">
           <div style="font-size: 40px;">📂</div>
           <div>Bắn mã vạch hoặc bấm <b>Quét mã</b> bằng điện thoại.<br>File PDF thiết kế sẽ hiển thị tại đây.</div>
         </div>
-        <iframe id="pdfFrame" class="pdf-frame" style="display:none;" allow="autoplay"></iframe>
+
+        <div id="pdfScrollWrapper" class="pdf-scroll-wrapper" style="display:none;">
+          <iframe id="pdfFrame" class="pdf-frame" allow="autoplay"></iframe>
+        </div>
       </div>
     </div>
   </div>
@@ -142,6 +165,8 @@
     var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwAJ1tBcHpvCoLpX1xcrKlJa1TnQ1IJ5dORwLjPL0e2TVDjuwfAow5ysPaNErYWray0/exec";
 
     var historyItems = [];
+    var currentZoom = 100;
+
     var inputEl = document.getElementById('orderInput');
     var btnEl = document.getElementById('searchBtn');
     var snapBtnEl = document.getElementById('snapBtn');
@@ -150,6 +175,10 @@
     var specsEl = document.getElementById('specsText');
     var titleEl = document.getElementById('orderTitle');
     var btnTabEl = document.getElementById('btnNewTab');
+    var pdfToolbarEl = document.getElementById('pdfToolbar');
+    var btnToolbarFullEl = document.getElementById('btnToolbarFull');
+    var zoomTextEl = document.getElementById('zoomLevelText');
+    var pdfScrollWrapperEl = document.getElementById('pdfScrollWrapper');
     var pdfFrameEl = document.getElementById('pdfFrame');
     var pdfEmptyEl = document.getElementById('pdfEmptyState');
     var historyEl = document.getElementById('historyList');
@@ -173,6 +202,27 @@
       Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.DATA_MATRIX
     ];
+
+    // ==========================================
+    // ĐIỀU KHIỂN ZOOM KHUNG PDF
+    // ==========================================
+    function applyZoom() {
+      zoomTextEl.innerText = currentZoom + '%';
+      pdfFrameEl.style.width = currentZoom + '%';
+      pdfFrameEl.style.height = currentZoom + '%';
+    }
+
+    function changeZoom(delta) {
+      currentZoom = Math.min(250, Math.max(100, currentZoom + delta));
+      applyZoom();
+    }
+
+    function resetZoom() {
+      currentZoom = 100;
+      applyZoom();
+      pdfScrollWrapperEl.scrollTop = 0;
+      pdfScrollWrapperEl.scrollLeft = 0;
+    }
 
     function playBeep() {
       try {
@@ -205,16 +255,20 @@
       resultEl.style.display = 'block';
       titleEl.innerText = 'Đơn hàng: #' + orderCode;
       specsEl.innerText = specs || 'Không có ghi chú quy cách.';
+      resetZoom();
 
       if (hasLink) {
         btnTabEl.href = pdfUrl;
         btnTabEl.style.display = 'inline-block';
+        btnToolbarFullEl.href = pdfUrl;
+        pdfToolbarEl.style.display = 'flex';
         pdfFrameEl.src = toEmbedUrl(pdfUrl);
-        pdfFrameEl.style.display = 'block';
+        pdfScrollWrapperEl.style.display = 'block';
         pdfEmptyEl.style.display = 'none';
       } else {
         btnTabEl.style.display = 'none';
-        pdfFrameEl.style.display = 'none';
+        pdfToolbarEl.style.display = 'none';
+        pdfScrollWrapperEl.style.display = 'none';
         pdfEmptyEl.style.display = 'flex';
         pdfEmptyEl.innerHTML = '<div style="font-size:40px;">⚠️</div><div style="color:#b91c1c;font-weight:600;">Đơn hàng #' + orderCode + ' chưa có link PDF thiết kế.</div>';
       }
@@ -271,7 +325,8 @@
           titleEl.innerText = '❌ Không tìm thấy';
           specsEl.innerText = res.message;
           btnTabEl.style.display = 'none';
-          pdfFrameEl.style.display = 'none';
+          pdfToolbarEl.style.display = 'none';
+          pdfScrollWrapperEl.style.display = 'none';
           pdfEmptyEl.style.display = 'flex';
           pdfEmptyEl.innerHTML = '<div style="font-size:40px;">🔴</div><div style="color:#b91c1c;font-weight:600;">' + res.message + '</div>';
           addHistory(code, '', null, false);
