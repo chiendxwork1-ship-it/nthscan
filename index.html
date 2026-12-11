@@ -68,10 +68,13 @@
     
     /* Vùng cuộn khi phóng to khung PDF */
     .pdf-scroll-wrapper { flex: 1; width: 100%; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; background: #f1f5f9; position: relative; }
+    .pdf-zoom-stage { width: 100%; height: 100%; position: relative; }
     .pdf-frame { width: 100%; height: 100%; border: none; display: block; transform-origin: 0 0; }
     .pdf-empty { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #94a3b8; font-size: 14px; font-style: italic; font-weight: 500; flex-direction: column; gap: 10px; text-align: center; padding: 16px; }
     
-    .history-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #334155; text-transform: uppercase; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .history-title { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; color: #334155; text-transform: uppercase; }
+    .btn-clear-history { background: none; border: none; color: #94a3b8; font-size: 11px; cursor: pointer; text-decoration: underline; }
     .history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px; }
     .history-item:last-child { border-bottom: none; }
     .history-link { color: #2563eb; font-weight: 600; cursor: pointer; background: none; border: none; font-size: 12px; }
@@ -114,7 +117,6 @@
           <button id="snapBtn" class="btn btn-snap" title="Chọn ảnh mã vạch từ máy" onclick="triggerNativeCamera()">🖼️ Ảnh</button>
         </div>
 
-        <!-- Bỏ capture="environment" để mở trình duyệt file / thư viện ảnh -->
         <input type="file" id="nativeCameraInput" accept="image/*" style="display:none;" onchange="handleNativePhoto(event)">
         <div id="fileScanReader" style="display:none;"></div>
 
@@ -142,7 +144,10 @@
       </div>
 
       <div class="card history-card" style="flex:1;">
-        <div class="history-title">🕒 Lịch sử quét gần đây</div>
+        <div class="history-header">
+          <div class="history-title">🕒 Lịch sử quét gần đây</div>
+          <button class="btn-clear-history" onclick="clearHistory()">Xóa</button>
+        </div>
         <div id="historyList">
           <div style="color: #94a3b8; font-size: 12px; font-style: italic; text-align: center; padding: 6px;">Chưa có đơn hàng nào.</div>
         </div>
@@ -167,7 +172,9 @@
         </div>
 
         <div id="pdfScrollWrapper" class="pdf-scroll-wrapper" style="display:none;">
-          <iframe id="pdfFrame" class="pdf-frame" allow="autoplay"></iframe>
+          <div id="pdfZoomStage" class="pdf-zoom-stage">
+            <iframe id="pdfFrame" class="pdf-frame" allow="autoplay"></iframe>
+          </div>
         </div>
       </div>
     </div>
@@ -175,6 +182,7 @@
 
   <script>
     var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwAJ1tBcHpvCoLpX1xcrKlJa1TnQ1IJ5dORwLjPL0e2TVDjuwfAow5ysPaNErYWray0/exec";
+    var HISTORY_STORAGE_KEY = "nth_scan_pdf_history_v1";
 
     var historyItems = [];
     var currentZoom = 100;
@@ -191,6 +199,7 @@
     var btnToolbarFullEl = document.getElementById('btnToolbarFull');
     var zoomTextEl = document.getElementById('zoomLevelText');
     var pdfScrollWrapperEl = document.getElementById('pdfScrollWrapper');
+    var pdfZoomStageEl = document.getElementById('pdfZoomStage');
     var pdfFrameEl = document.getElementById('pdfFrame');
     var pdfEmptyEl = document.getElementById('pdfEmptyState');
     var historyEl = document.getElementById('historyList');
@@ -201,24 +210,29 @@
     var isScanLocked = false;
     var isFlashOn = false;
 
+    // Ưu tiên CODE_128 và QR_CODE lên đầu danh sách nhưng vẫn hỗ trợ đầy đủ các loại mã khác
     var SUPPORTED_FORMATS = [
       Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.CODE_39,
       Html5QrcodeSupportedFormats.CODE_93,
-      Html5QrcodeSupportedFormats.ITF,
-      Html5QrcodeSupportedFormats.CODABAR,
       Html5QrcodeSupportedFormats.EAN_13,
       Html5QrcodeSupportedFormats.EAN_8,
       Html5QrcodeSupportedFormats.UPC_A,
       Html5QrcodeSupportedFormats.UPC_E,
-      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.ITF,
+      Html5QrcodeSupportedFormats.CODABAR,
       Html5QrcodeSupportedFormats.DATA_MATRIX
     ];
 
     function applyZoom() {
+      var scale = currentZoom / 100;
       zoomTextEl.innerText = currentZoom + '%';
-      pdfFrameEl.style.width = currentZoom + '%';
-      pdfFrameEl.style.height = currentZoom + '%';
+      pdfZoomStageEl.style.width = currentZoom + '%';
+      pdfZoomStageEl.style.height = currentZoom + '%';
+      pdfFrameEl.style.width = (100 / scale) + '%';
+      pdfFrameEl.style.height = (100 / scale) + '%';
+      pdfFrameEl.style.transform = 'scale(' + scale + ')';
     }
 
     function changeZoom(delta) {
@@ -377,12 +391,14 @@
       if (!html5QrCode) {
         html5QrCode = new Html5Qrcode("cameraView", {
           formatsToSupport: SUPPORTED_FORMATS,
-          useBarCodeDetectorIfSupported: true
+          useBarCodeDetectorIfSupported: true,
+          verbose: false
         });
       }
 
+      // Giữ nguyên kích cỡ khung ngắm như cũ (90% rộng x 50% cao)
       var config = { 
-        fps: 25,
+        fps: 30,
         qrbox: function(viewfinderWidth, viewfinderHeight) {
           return {
             width: Math.floor(viewfinderWidth * 0.90),
@@ -391,9 +407,8 @@
         },
         videoConstraints: {
           facingMode: "environment",
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          advanced: [{ focusMode: "continuous" }]
+          width: { min: 1280, ideal: 1920 },
+          height: { min: 720, ideal: 1080 }
         }
       };
 
@@ -406,8 +421,20 @@
         isCameraRunning = true;
         document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
 
+        // Tự động bật lấy nét liên tục + Zoom nhẹ 1.5x để bắt nhanh vạch Code 128
         try {
           var caps = html5QrCode.getRunningTrackCapabilities();
+          var advancedConstraints = [];
+
+          if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
+            advancedConstraints.push({ focusMode: 'continuous' });
+          }
+          if (caps && caps.zoom && caps.zoom.max >= 1.5) {
+            advancedConstraints.push({ zoom: 1.5 });
+          }
+          if (advancedConstraints.length > 0) {
+            html5QrCode.applyVideoConstraints({ advanced: advancedConstraints }).catch(function() {});
+          }
           if (caps && caps.torch) {
             flashBtnEl.style.display = 'inline-flex';
           }
@@ -530,7 +557,7 @@
       snapBtnEl.disabled = true;
       snapBtnEl.innerHTML = '<span class="spinner" style="border-color:#334155;border-top-color:transparent;"></span>';
 
-      resizeImageFile(rawFile, 1000, function(optimizedFile) {
+      resizeImageFile(rawFile, 1200, function(optimizedFile) {
         var fileScanner = new Html5Qrcode("fileScanReader", {
           formatsToSupport: SUPPORTED_FORMATS,
           useBarCodeDetectorIfSupported: true
@@ -556,9 +583,11 @@
       });
     }
 
-    function addHistory(code, specs, url, success) {
-      historyItems.unshift({ code: code, specs: specs, url: url, success: success, time: new Date().toLocaleTimeString('vi-VN') });
-      if (historyItems.length > 8) historyItems.pop();
+    function renderHistory() {
+      if (!historyItems.length) {
+        historyEl.innerHTML = '<div style="color: #94a3b8; font-size: 12px; font-style: italic; text-align: center; padding: 6px;">Chưa có đơn hàng nào.</div>';
+        return;
+      }
 
       var html = '';
       historyItems.forEach(function(item, idx) {
@@ -574,6 +603,20 @@
       historyEl.innerHTML = html;
     }
 
+    function addHistory(code, specs, url, success) {
+      historyItems = historyItems.filter(function(item) { return item.code !== code; });
+      historyItems.unshift({ code: code, specs: specs, url: url, success: success, time: new Date().toLocaleTimeString('vi-VN') });
+      if (historyItems.length > 8) historyItems.pop();
+      try { localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyItems)); } catch (e) {}
+      renderHistory();
+    }
+
+    function clearHistory() {
+      historyItems = [];
+      try { localStorage.removeItem(HISTORY_STORAGE_KEY); } catch (e) {}
+      renderHistory();
+    }
+
     function previewFromHistory(idx) {
       var item = historyItems[idx];
       if (item && item.url) {
@@ -581,6 +624,14 @@
         inputEl.focus();
       }
     }
+
+    try {
+      var saved = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        historyItems = saved;
+        renderHistory();
+      }
+    } catch (e) {}
   </script>
 </body>
 </html>
