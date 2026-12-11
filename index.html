@@ -248,22 +248,19 @@
       Html5QrcodeSupportedFormats.DATA_MATRIX
     ];
 
-    // Chuẩn hóa mã quét: sửa lỗi Unikey (| -> /), lọc chữ dính đầu và cắt đuôi phân kiện (-1/2, -2/2)
+    // Chuẩn hóa mã quét: sửa lỗi Unikey (| -> /), giữ nguyên full mã kể cả phần phân kiện -1/2, -2/2...
     function normalizeOrderCode(raw) {
       var code = String(raw || '').trim().replace(/^#+/, '').toUpperCase();
       if (!code) return '';
 
-      // 1. Sửa dấu '/' bị Unikey biến thành '|' hoặc '\'
+      // 1. Sửa dấu '/' bị Unikey biến thành '|' hoặc '\' (VD: 4271675759-2|2 -> 4271675759-2/2)
       code = code.replace(/[|\\]/g, '/');
 
-      // 2. Nếu có dãy số đơn >= 7 chữ số bị dính chữ rác hoặc bắn đúp (VD: MA4271675759-1/2), trích xuất đúng mã đơn
-      var digitOrderMatch = code.match(/(\d{7,})(?:-\d+\/\d+)?$/);
-      if (digitOrderMatch) {
-        return digitOrderMatch[1];
+      // 2. Nếu có dãy số đơn >= 7 chữ số kèm phân kiện bị dính chữ rác ở đầu hoặc bắn đúp (VD: MA4271675759-1/2), trích xuất trọn vẹn mã + phân kiện
+      var fullOrderMatch = code.match(/(\d{7,}(?:-\d+\/\d+)?)$/);
+      if (fullOrderMatch) {
+        return fullOrderMatch[1];
       }
-
-      // 3. Cắt bỏ hậu tố phân kiện dạng -1/2, -2/2, -1/3 ở cuối mã (nếu có)
-      code = code.replace(/-\d+\/\d+$/, '');
 
       return code;
     }
