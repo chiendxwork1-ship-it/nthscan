@@ -8,6 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', sans-serif; }
     html, body { width: 100%; max-width: 100%; overflow-x: hidden; background-color: #f1f5f9; color: #0f172a; }
@@ -62,21 +63,29 @@
     
     .specs-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; font-size: 13px; line-height: 1.55; color: #334155; white-space: pre-wrap; font-weight: 500; max-height: 260px; overflow-y: auto; }
     
-    .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+    .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    .btn-ai-download { background: #ea580c; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
     
     /* Thanh công cụ Zoom PDF & Ảnh */
     .pdf-container { background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; padding: 8px; width: 100%; height: 93vh; display: flex; flex-direction: column; }
-    .pdf-toolbar { display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; }
+    .pdf-toolbar { display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; flex-wrap: wrap; }
     .zoom-controls { display: flex; align-items: center; gap: 6px; }
+    .toolbar-actions { display: flex; align-items: center; gap: 6px; }
     .btn-zoom { background: #e2e8f0; color: #0f172a; border: none; border-radius: 6px; padding: 6px 12px; font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
     .btn-zoom:active { background: #cbd5e1; }
     .zoom-label { font-size: 12px; font-weight: 700; color: #334155; min-width: 44px; text-align: center; }
+
+    /* Thông báo hỗ trợ file .AI */
+    .ai-notice-bar { display: none; align-items: center; justify-content: space-between; gap: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 12px; padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; }
     
-    /* Vùng cuộn khi phóng to khung PDF hoặc Ảnh */
+    /* Vùng cuộn khi phóng to khung PDF, Ảnh hoặc Canvas .AI */
     .pdf-scroll-wrapper { flex: 1; width: 100%; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; background: #f1f5f9; position: relative; }
     .pdf-zoom-stage { width: 100%; height: 100%; position: relative; }
     .pdf-frame { width: 100%; height: 100%; border: none; display: block; transform-origin: 0 0; }
     .design-img-view { width: 100%; height: 100%; object-fit: contain; display: none; transform-origin: 0 0; background: #ffffff; }
+    .ai-canvas-container { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 10px; transform-origin: 0 0; min-height: 100%; }
+    .ai-canvas-container canvas { max-width: 100%; height: auto; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.12); border-radius: 4px; }
+    .ai-loading-msg { color: #475569; font-size: 13px; font-weight: 500; padding: 20px; text-align: center; }
     .pdf-empty { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #94a3b8; font-size: 14px; font-style: italic; font-weight: 500; flex-direction: column; gap: 10px; text-align: center; padding: 16px; }
     
     .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -99,7 +108,6 @@
       .history-card { order: 4; }
       .pdf-container { height: 78vh; padding: 6px; }
 
-      /* Khi mở camera trên điện thoại, ẩn tạm header để khung camera sát đỉnh màn hình */
       body.camera-open .header { display: none; }
       body.camera-open .scan-card { padding-top: 8px; }
     }
@@ -120,7 +128,6 @@
       </div>
 
       <div class="card scan-card">
-        <!-- Đặt khung Camera lên trên cùng của thẻ quét, phần video ở trên và nút điều khiển ở dưới -->
         <div id="cameraOverlay">
           <div id="cameraView"></div>
           <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách ~15cm)</div>
@@ -180,18 +187,26 @@
             <button class="btn-zoom" onclick="changeZoom(25)">➕</button>
             <button class="btn-zoom" onclick="resetZoom()" style="font-size:11px; padding:6px 8px;">Vừa khung</button>
           </div>
-          <a id="btnToolbarFull" href="#" target="_blank" class="btn-tab">↗ Mở gốc</a>
+          <div class="toolbar-actions">
+            <a id="btnToolbarFull" href="#" target="_blank" class="btn-tab">↗ Mở gốc</a>
+          </div>
+        </div>
+
+        <div id="aiNoticeBar" class="ai-notice-bar">
+          <span>🎨 File vector <b>(.AI)</b> — có thể tải file gốc về máy nếu cần chỉnh sửa:</span>
+          <a id="btnAiDownload" href="#" target="_blank" download class="btn-ai-download">⬇️ Tải .AI</a>
         </div>
 
         <div id="pdfEmptyState" class="pdf-empty">
           <div style="font-size: 40px;">📂</div>
-          <div>Bắn mã vạch hoặc bấm <b>Quét mã</b> bằng điện thoại.<br>File thiết kế (PDF / Ảnh) sẽ hiển thị tại đây.</div>
+          <div>Bắn mã vạch hoặc bấm <b>Quét mã</b> bằng điện thoại.<br>File thiết kế (PDF / Ảnh / AI) sẽ hiển thị tại đây.</div>
         </div>
 
         <div id="pdfScrollWrapper" class="pdf-scroll-wrapper" style="display:none;">
           <div id="pdfZoomStage" class="pdf-zoom-stage">
             <iframe id="pdfFrame" class="pdf-frame" allow="autoplay"></iframe>
             <img id="designImage" class="design-img-view" alt="File thiết kế">
+            <div id="aiCanvasContainer" class="ai-canvas-container"></div>
           </div>
         </div>
       </div>
@@ -204,6 +219,11 @@
     var PRELOAD_STORAGE_KEY = "nth_scan_preload_tracuu_v1";
 
     var IS_GAS_HOSTED = (typeof google !== "undefined" && google.script && google.script.run);
+
+    // Cấu hình worker cho PDF.js trên mọi trình duyệt
+    if (typeof pdfjsLib !== "undefined") {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
 
     var orderCache = {};
     var historyItems = [];
@@ -222,11 +242,14 @@
     var btnTabEl = document.getElementById('btnNewTab');
     var pdfToolbarEl = document.getElementById('pdfToolbar');
     var btnToolbarFullEl = document.getElementById('btnToolbarFull');
+    var aiNoticeBarEl = document.getElementById('aiNoticeBar');
+    var btnAiDownloadEl = document.getElementById('btnAiDownload');
     var zoomTextEl = document.getElementById('zoomLevelText');
     var pdfScrollWrapperEl = document.getElementById('pdfScrollWrapper');
     var pdfZoomStageEl = document.getElementById('pdfZoomStage');
     var pdfFrameEl = document.getElementById('pdfFrame');
     var designImageEl = document.getElementById('designImage');
+    var aiCanvasContainerEl = document.getElementById('aiCanvasContainer');
     var pdfEmptyEl = document.getElementById('pdfEmptyState');
     var historyEl = document.getElementById('historyList');
     var autoNewTabEl = document.getElementById('autoNewTab');
@@ -236,7 +259,6 @@
     var isScanLocked = false;
     var isFlashOn = false;
 
-    // Ưu tiên CODE_128 và QR_CODE lên đầu danh sách nhưng vẫn hỗ trợ đầy đủ các loại mã khác
     var SUPPORTED_FORMATS = [
       Html5QrcodeSupportedFormats.CODE_128,
       Html5QrcodeSupportedFormats.QR_CODE,
@@ -255,16 +277,11 @@
     function normalizeOrderCode(raw) {
       var code = String(raw || '').trim().replace(/^#+/, '').toUpperCase();
       if (!code) return '';
-
-      // 1. Sửa dấu '/' bị Unikey biến thành '|' hoặc '\'
       code = code.replace(/[|\\]/g, '/');
-
-      // 2. Nếu có dãy số đơn >= 7 chữ số kèm phân kiện bị dính chữ rác ở đầu hoặc bắn đúp, trích xuất trọn vẹn mã + phân kiện
       var fullOrderMatch = code.match(/(\d{7,}(?:-\d+\/\d+)?)$/);
       if (fullOrderMatch) {
         return fullOrderMatch[1];
       }
-
       return code;
     }
 
@@ -298,7 +315,6 @@
       return count;
     }
 
-    // Khôi phục dữ liệu 5.000 đơn từ localStorage ngay lập tức
     (function restoreLocalCache() {
       try {
         var raw = localStorage.getItem(PRELOAD_STORAGE_KEY);
@@ -397,6 +413,9 @@
       designImageEl.style.width = (100 / scale) + '%';
       designImageEl.style.height = (100 / scale) + '%';
       designImageEl.style.transform = 'scale(' + scale + ')';
+
+      aiCanvasContainerEl.style.width = (100 / scale) + '%';
+      aiCanvasContainerEl.style.transform = 'scale(' + scale + ')';
     }
 
     function changeZoom(delta) {
@@ -413,7 +432,9 @@
 
     function playBeep() {
       try {
-        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        var ctx = new AudioCtx();
         var osc = ctx.createOscillator();
         var gain = ctx.createGain();
         osc.type = 'sine';
@@ -434,12 +455,75 @@
       return /\.(png|jpe?g|webp|gif|bmp|svg)(\?.*|#.*)?$/i.test(url);
     }
 
+    function isVectorAiUrl(url) {
+      return /\.(ai|eps)(\?.*|#.*)?$/i.test(url) && url.indexOf('drive.google.com') === -1;
+    }
+
     function toEmbedUrl(url) {
       var m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (m && url.indexOf('/folders/') === -1) {
         return 'https://drive.google.com/file/d/' + m[1] + '/preview';
       }
+      if (isVectorAiUrl(url)) {
+        return 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(url);
+      }
       return url;
+    }
+
+    // Dựng trực tiếp file .AI bằng PDF.js; tự chuyển sang Google Docs Viewer nếu trình duyệt chặn CORS
+    function renderVectorAiDirect(url) {
+      pdfFrameEl.style.display = 'none';
+      pdfFrameEl.src = 'about:blank';
+      designImageEl.style.display = 'none';
+      designImageEl.removeAttribute('src');
+
+      aiCanvasContainerEl.style.display = 'flex';
+      aiCanvasContainerEl.innerHTML = '<div class="ai-loading-msg">⏳ Đang dựng hình xem trước file thiết kế (.AI)...</div>';
+
+      if (typeof pdfjsLib === "undefined" || typeof fetch === "undefined") {
+        aiCanvasContainerEl.style.display = 'none';
+        pdfFrameEl.style.display = 'block';
+        pdfFrameEl.src = toEmbedUrl(url);
+        return;
+      }
+
+      fetch(url, { mode: 'cors' })
+        .then(function(response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.arrayBuffer();
+        })
+        .then(function(buffer) {
+          return pdfjsLib.getDocument({ data: buffer }).promise;
+        })
+        .then(function(pdfDoc) {
+          aiCanvasContainerEl.innerHTML = '';
+          var totalPages = Math.min(pdfDoc.numPages, 10); // Tối đa 10 artboard để tránh tràn RAM điện thoại
+          var renderChain = Promise.resolve();
+
+          for (var p = 1; p <= totalPages; p++) {
+            (function(pageNum) {
+              renderChain = renderChain.then(function() {
+                return pdfDoc.getPage(pageNum).then(function(page) {
+                  var viewport = page.getViewport({ scale: 1.8 });
+                  var canvas = document.createElement('canvas');
+                  var ctx = canvas.getContext('2d');
+                  canvas.width = viewport.width;
+                  canvas.height = viewport.height;
+                  aiCanvasContainerEl.appendChild(canvas);
+                  return page.render({ canvasContext: ctx, viewport: viewport }).promise;
+                });
+              });
+            })(p);
+          }
+          return renderChain;
+        })
+        .catch(function() {
+          // Fallback sang Google Docs Viewer nếu R2 chặn CORS hoặc trình duyệt cũ
+          aiCanvasContainerEl.style.display = 'none';
+          aiCanvasContainerEl.innerHTML = '';
+          pdfFrameEl.style.display = 'block';
+          pdfFrameEl.src = toEmbedUrl(url);
+        });
     }
 
     function displayOrder(orderCode, specs, pdfUrl, hasLink) {
@@ -456,14 +540,22 @@
         pdfScrollWrapperEl.style.display = 'block';
         pdfEmptyEl.style.display = 'none';
 
-        if (isDirectImageUrl(pdfUrl)) {
-          // Hiển thị trực tiếp file ảnh (PNG/JPG/WEBP từ R2 hoặc hosting) căn giữa, nét và zoom mượt
+        if (isVectorAiUrl(pdfUrl)) {
+          aiNoticeBarEl.style.display = 'flex';
+          btnAiDownloadEl.href = pdfUrl;
+          renderVectorAiDirect(pdfUrl);
+        } else if (isDirectImageUrl(pdfUrl)) {
+          aiNoticeBarEl.style.display = 'none';
+          aiCanvasContainerEl.style.display = 'none';
+          aiCanvasContainerEl.innerHTML = '';
           pdfFrameEl.style.display = 'none';
           pdfFrameEl.src = 'about:blank';
           designImageEl.src = pdfUrl;
           designImageEl.style.display = 'block';
         } else {
-          // Hiển thị file PDF qua Google Drive Preview
+          aiNoticeBarEl.style.display = 'none';
+          aiCanvasContainerEl.style.display = 'none';
+          aiCanvasContainerEl.innerHTML = '';
           designImageEl.style.display = 'none';
           designImageEl.removeAttribute('src');
           pdfFrameEl.style.display = 'block';
@@ -472,6 +564,9 @@
       } else {
         btnTabEl.style.display = 'none';
         pdfToolbarEl.style.display = 'none';
+        aiNoticeBarEl.style.display = 'none';
+        aiCanvasContainerEl.style.display = 'none';
+        aiCanvasContainerEl.innerHTML = '';
         pdfScrollWrapperEl.style.display = 'none';
         pdfFrameEl.src = 'about:blank';
         designImageEl.removeAttribute('src');
@@ -555,7 +650,6 @@
 
     function handleSearch() {
       var now = Date.now();
-      // Chặn súng bắn đúp liên tiếp trong vòng 600ms
       if (now - lastScanTimestamp < 600) {
         inputEl.value = '';
         return;
@@ -574,7 +668,6 @@
 
       var cached = orderCache[cleanCode];
 
-      // 1. Có sẵn trong RAM & là link file trực tiếp (PDF Drive hoặc ảnh R2) -> mở tức thì (~0.001s)
       if (cached && cached.resolved) {
         var hasUrl = Boolean(cached.pdfUrl && cached.pdfUrl.indexOf("http") === 0);
         displayOrder(cached.orderCode, cached.specs, cached.pdfUrl, hasUrl);
@@ -587,12 +680,12 @@
         return;
       }
 
-      // 2. Có sẵn trong RAM nhưng là link Folder Drive -> hiện ngay Quy cách trước, đồng thời lấy file bên trong
       if (cached && cached.isFolder && !cached.resolved) {
         resultEl.style.display = 'block';
         titleEl.innerText = 'Đơn hàng: #' + cached.orderCode;
         specsEl.innerText = cached.specs || 'Không có ghi chú quy cách.';
         pdfToolbarEl.style.display = 'none';
+        aiNoticeBarEl.style.display = 'none';
         pdfScrollWrapperEl.style.display = 'none';
         pdfEmptyEl.style.display = 'flex';
         pdfEmptyEl.innerHTML = '<div style="font-size:32px;">⏳</div><div>Đang mở file trong thư mục Drive...</div>';
@@ -625,6 +718,7 @@
           specsEl.innerText = res.message;
           btnTabEl.style.display = 'none';
           pdfToolbarEl.style.display = 'none';
+          aiNoticeBarEl.style.display = 'none';
           pdfScrollWrapperEl.style.display = 'none';
           pdfEmptyEl.style.display = 'flex';
           pdfEmptyEl.innerHTML = '<div style="font-size:40px;">🔴</div><div style="color:#b91c1c;font-weight:600;">' + res.message + '</div>';
@@ -653,7 +747,7 @@
       var overlay = document.getElementById('cameraOverlay');
       document.body.classList.add('camera-open');
       overlay.style.display = 'block';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      try { window.scrollTo(0, 0); } catch (e) {}
 
       isScanLocked = false;
       isFlashOn = false;
@@ -694,20 +788,22 @@
         document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
 
         try {
-          var caps = html5QrCode.getRunningTrackCapabilities();
-          var advancedConstraints = [];
+          if (typeof html5QrCode.getRunningTrackCapabilities === "function") {
+            var caps = html5QrCode.getRunningTrackCapabilities();
+            var advancedConstraints = [];
 
-          if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
-            advancedConstraints.push({ focusMode: 'continuous' });
-          }
-          if (caps && caps.zoom && caps.zoom.max >= 1.5) {
-            advancedConstraints.push({ zoom: 1.5 });
-          }
-          if (advancedConstraints.length > 0) {
-            html5QrCode.applyVideoConstraints({ advanced: advancedConstraints }).catch(function() {});
-          }
-          if (caps && caps.torch) {
-            flashBtnEl.style.display = 'inline-flex';
+            if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
+              advancedConstraints.push({ focusMode: 'continuous' });
+            }
+            if (caps && caps.zoom && caps.zoom.max >= 1.5) {
+              advancedConstraints.push({ zoom: 1.5 });
+            }
+            if (advancedConstraints.length > 0 && typeof html5QrCode.applyVideoConstraints === "function") {
+              html5QrCode.applyVideoConstraints({ advanced: advancedConstraints }).catch(function() {});
+            }
+            if (caps && caps.torch) {
+              flashBtnEl.style.display = 'inline-flex';
+            }
           }
         } catch (e) {}
       }).catch(function() {
@@ -721,7 +817,7 @@
           document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
         }).catch(function(err) {
           stopCamera();
-          alert('Không thể mở Camera (' + err + '). Vui lòng bấm Cho phép quyền Máy ảnh!');
+          alert('Không thể mở Camera (' + err + '). Vui lòng bấm Cho phép quyền Máy ảnh hoặc dùng nút 🖼️ Ảnh!');
         });
       });
     }
@@ -729,20 +825,24 @@
     function toggleFlash() {
       if (!html5QrCode || !isCameraRunning) return;
       isFlashOn = !isFlashOn;
-      html5QrCode.applyVideoConstraints({
-        advanced: [{ torch: isFlashOn }]
-      }).then(function() {
-        if (isFlashOn) {
-          flashBtnEl.classList.add('active');
-          flashBtnEl.innerText = '💡 Tắt đèn';
-        } else {
-          flashBtnEl.classList.remove('active');
-          flashBtnEl.innerText = '🔦 Bật đèn';
-        }
-      }).catch(function() {
+      try {
+        html5QrCode.applyVideoConstraints({
+          advanced: [{ torch: isFlashOn }]
+        }).then(function() {
+          if (isFlashOn) {
+            flashBtnEl.classList.add('active');
+            flashBtnEl.innerText = '💡 Tắt đèn';
+          } else {
+            flashBtnEl.classList.remove('active');
+            flashBtnEl.innerText = '🔦 Bật đèn';
+          }
+        }).catch(function() {
+          isFlashOn = false;
+          alert('Trình duyệt này không hỗ trợ bật đèn Flash.');
+        });
+      } catch (e) {
         isFlashOn = false;
-        alert('Thiết bị này không hỗ trợ bật đèn Flash qua trình duyệt.');
-      });
+      }
     }
 
     function onScanSuccess(decodedText) {
@@ -812,9 +912,13 @@
           canvas.height = h;
           var ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          canvas.toBlob(function(blob) {
-            callback(new File([blob], "scan.jpg", { type: "image/jpeg" }));
-          }, 'image/jpeg', 0.92);
+          if (canvas.toBlob) {
+            canvas.toBlob(function(blob) {
+              callback(new File([blob], "scan.jpg", { type: "image/jpeg" }));
+            }, 'image/jpeg', 0.92);
+          } else {
+            callback(file);
+          }
         };
         img.src = event.target.result;
       };
