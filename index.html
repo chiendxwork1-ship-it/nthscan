@@ -64,16 +64,28 @@
     .specs-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; font-size: 13px; line-height: 1.55; color: #334155; white-space: pre-wrap; font-weight: 500; max-height: 260px; overflow-y: auto; }
     
     .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    .btn-folder-link { background: #0284c7; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
     .btn-ai-download { background: #ea580c; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
     
     /* Thanh công cụ Zoom PDF & Ảnh */
     .pdf-container { background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; padding: 8px; width: 100%; height: 93vh; display: flex; flex-direction: column; }
     .pdf-toolbar { display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; flex-wrap: wrap; }
     .zoom-controls { display: flex; align-items: center; gap: 6px; }
-    .toolbar-actions { display: flex; align-items: center; gap: 6px; }
+    .toolbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .btn-zoom { background: #e2e8f0; color: #0f172a; border: none; border-radius: 6px; padding: 6px 12px; font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
     .btn-zoom:active { background: #cbd5e1; }
     .zoom-label { font-size: 12px; font-weight: 700; color: #334155; min-width: 44px; text-align: center; }
+
+    /* Thanh chọn nhiều file trong Folder Drive */
+    .multi-file-bar { display: none; flex-direction: column; gap: 6px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; }
+    .multi-file-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #1e3a8a; font-weight: 700; }
+    .multi-file-nav { display: flex; align-items: center; gap: 5px; }
+    .btn-file-nav { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-file-nav:disabled { opacity: 0.45; cursor: not-allowed; }
+    .multi-file-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+    .file-pill { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    .file-pill:hover { background: #f1f5f9; }
+    .file-pill.active { background: #2563eb; color: #ffffff; border-color: #1d4ed8; }
 
     /* Thông báo hỗ trợ riêng cho file .AI ngoài Drive */
     .ai-notice-bar { display: none; align-items: center; justify-content: space-between; gap: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 12px; padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; }
@@ -123,7 +135,7 @@
           <img src="nthfactory.png" alt="NTH Logo" class="header-logo" onerror="this.style.display='none'">
           <div class="header-text">
             <h1>NTH - Tra Cứu Thiết Kế</h1>
-            <p>Dùng Súng bắn mã / Camera điện thoại</p>
+            <p>Dùng súng bắn mã hoặc Camera điện thoại</p>
           </div>
         </div>
       </div>
@@ -131,7 +143,7 @@
       <div class="card scan-card">
         <div id="cameraOverlay">
           <div id="cameraView"></div>
-          <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách cỡ 1 găng tay nhé)</div>
+          <div class="scan-hint">Đưa mã vạch / QR vào khung sáng (cách ~15cm)</div>
           <div class="cam-controls">
             <button id="flashBtn" class="btn btn-flash" style="display:none;" onclick="toggleFlash()">🔦 Bật đèn</button>
             <button class="btn btn-danger" onclick="stopCamera()">✖ Đóng Camera</button>
@@ -143,7 +155,7 @@
           <button id="syncBtn" class="btn-sync" onclick="preloadRecentOrders(true)">🔄 Làm mới</button>
         </div>
 
-        <input type="text" id="orderInput" class="input-box" placeholder="Súng Barcode hoặc Bấm Quét mã trên điện thoại..." autofocus autocomplete="off">
+        <input type="text" id="orderInput" class="input-box" placeholder="Bắn mã vạch hoặc bấm Quét mã..." autofocus autocomplete="off">
         
         <div class="btn-group">
           <button id="searchBtn" class="btn btn-primary" onclick="handleSearch()">🔍 Tìm</button>
@@ -189,8 +201,21 @@
             <button class="btn-zoom" onclick="resetZoom()" style="font-size:11px; padding:6px 8px;">Vừa khung</button>
           </div>
           <div class="toolbar-actions">
+            <a id="btnOpenFolder" href="#" target="_blank" class="btn-folder-link" style="display:none;">📂 Mở Folder</a>
             <a id="btnToolbarFull" href="#" target="_blank" class="btn-tab">↗ Mở gốc</a>
           </div>
+        </div>
+
+        <!-- Thanh hiển thị số lượng file và danh sách chọn từng file trong Folder -->
+        <div id="multiFileBar" class="multi-file-bar">
+          <div class="multi-file-header">
+            <span id="multiFileCountText">📁 Thư mục có 0 file</span>
+            <div class="multi-file-nav">
+              <button id="btnPrevFile" class="btn-file-nav" onclick="switchFolderFile(-1)">◀ Trước</button>
+              <button id="btnNextFile" class="btn-file-nav" onclick="switchFolderFile(1)">Sau ▶</button>
+            </div>
+          </div>
+          <div id="multiFilePills" class="multi-file-pills"></div>
         </div>
 
         <div id="aiNoticeBar" class="ai-notice-bar">
@@ -231,6 +256,10 @@
     var currentZoom = 100;
     var lastScanTimestamp = 0;
 
+    // Trạng thái danh sách nhiều file trong Folder hiện tại
+    var currentFolderFiles = [];
+    var currentFileIndex = 0;
+
     var inputEl = document.getElementById('orderInput');
     var btnEl = document.getElementById('searchBtn');
     var snapBtnEl = document.getElementById('snapBtn');
@@ -242,7 +271,13 @@
     var titleEl = document.getElementById('orderTitle');
     var btnTabEl = document.getElementById('btnNewTab');
     var pdfToolbarEl = document.getElementById('pdfToolbar');
+    var btnOpenFolderEl = document.getElementById('btnOpenFolder');
     var btnToolbarFullEl = document.getElementById('btnToolbarFull');
+    var multiFileBarEl = document.getElementById('multiFileBar');
+    var multiFileCountEl = document.getElementById('multiFileCountText');
+    var multiFilePillsEl = document.getElementById('multiFilePills');
+    var btnPrevFileEl = document.getElementById('btnPrevFile');
+    var btnNextFileEl = document.getElementById('btnNextFile');
     var aiNoticeBarEl = document.getElementById('aiNoticeBar');
     var btnAiDownloadEl = document.getElementById('btnAiDownload');
     var zoomTextEl = document.getElementById('zoomLevelText');
@@ -310,8 +345,10 @@
         orderCache[code] = {
           orderCode: code,
           pdfUrl: fullUrl,
+          origUrl: fullUrl,
           specs: specs,
           isFolder: isFolder,
+          files: [],
           resolved: !isFolder
         };
         count++;
@@ -338,7 +375,11 @@
         var prevResolved = {};
         for (var k in orderCache) {
           if (orderCache[k] && orderCache[k].isFolder && orderCache[k].resolved) {
-            prevResolved[k] = orderCache[k].pdfUrl;
+            prevResolved[k] = {
+              pdfUrl: orderCache[k].pdfUrl,
+              origUrl: orderCache[k].origUrl,
+              files: orderCache[k].files || []
+            };
           }
         }
 
@@ -347,7 +388,9 @@
 
         for (var rk in prevResolved) {
           if (orderCache[rk]) {
-            orderCache[rk].pdfUrl = prevResolved[rk];
+            orderCache[rk].pdfUrl = prevResolved[rk].pdfUrl;
+            orderCache[rk].origUrl = prevResolved[rk].origUrl;
+            orderCache[rk].files = prevResolved[rk].files;
             orderCache[rk].resolved = true;
           }
         }
@@ -459,17 +502,14 @@
       return /\.(png|jpe?g|webp|gif|bmp|svg)(\?.*|#.*)?$/i.test(url);
     }
 
-    // Nhận diện file .ai / .eps nằm ngoài Google Drive (ví dụ Cloudflare R2)
     function isExternalVectorAiUrl(url) {
       return /\.(ai|eps)(\?.*|#.*)?$/i.test(url) && url.indexOf('drive.google.com') === -1;
     }
 
-    // Nhận diện file .pdf nằm ngoài Google Drive (ví dụ Cloudflare R2)
     function isExternalPdfUrl(url) {
       return /\.pdf(\?.*|#.*)?$/i.test(url) && url.indexOf('drive.google.com') === -1;
     }
 
-    // Giữ nguyên luồng chuẩn của Google Drive (mở mượt trên cả máy tính và điện thoại như bản cũ)
     function toEmbedUrl(url) {
       var m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (m && url.indexOf('/folders/') === -1) {
@@ -517,7 +557,6 @@
       return bytes;
     }
 
-    // Dựng trực tiếp file .AI (mọi thiết bị) hoặc file .PDF ngoài Drive trên điện thoại (như Cloudflare R2)
     function renderExternalDocDirect(url, isAi) {
       pdfFrameEl.style.display = 'none';
       pdfFrameEl.src = 'about:blank';
@@ -608,51 +647,105 @@
       }
     }
 
-    function displayOrder(orderCode, specs, pdfUrl, hasLink) {
+    // Hiển thị một URL thiết kế cụ thể vào khung xem bên phải
+    function renderSingleFileUrl(fileUrl) {
+      resetZoom();
+      btnTabEl.href = fileUrl;
+      btnTabEl.style.display = 'inline-block';
+      btnToolbarFullEl.href = fileUrl;
+      pdfToolbarEl.style.display = 'flex';
+      pdfScrollWrapperEl.style.display = 'block';
+      pdfEmptyEl.style.display = 'none';
+
+      if (isExternalVectorAiUrl(fileUrl)) {
+        aiNoticeBarEl.style.display = 'flex';
+        btnAiDownloadEl.href = fileUrl;
+        renderExternalDocDirect(fileUrl, true);
+      } else if (isExternalPdfUrl(fileUrl) && isMobileDevice()) {
+        aiNoticeBarEl.style.display = 'none';
+        renderExternalDocDirect(fileUrl, false);
+      } else if (isDirectImageUrl(fileUrl)) {
+        aiNoticeBarEl.style.display = 'none';
+        aiCanvasContainerEl.style.display = 'none';
+        aiCanvasContainerEl.innerHTML = '';
+        pdfFrameEl.style.display = 'none';
+        pdfFrameEl.src = 'about:blank';
+        designImageEl.src = fileUrl;
+        designImageEl.style.display = 'block';
+      } else {
+        aiNoticeBarEl.style.display = 'none';
+        aiCanvasContainerEl.style.display = 'none';
+        aiCanvasContainerEl.innerHTML = '';
+        designImageEl.style.display = 'none';
+        designImageEl.removeAttribute('src');
+        pdfFrameEl.style.display = 'block';
+        pdfFrameEl.src = toEmbedUrl(fileUrl);
+      }
+    }
+
+    // Cập nhật thanh chọn danh sách file trong Folder
+    function updateMultiFileBar() {
+      var total = currentFolderFiles.length;
+      if (total <= 1) {
+        multiFileBarEl.style.display = 'none';
+        return;
+      }
+
+      multiFileBarEl.style.display = 'flex';
+      multiFileCountEl.innerText = '📁 Folder có ' + total + ' file (Đang xem ' + (currentFileIndex + 1) + '/' + total + ')';
+      btnPrevFileEl.disabled = (currentFileIndex <= 0);
+      btnNextFileEl.disabled = (currentFileIndex >= total - 1);
+
+      var pillsHtml = '';
+      for (var i = 0; i < total; i++) {
+        var f = currentFolderFiles[i];
+        var activeCls = (i === currentFileIndex) ? ' active' : '';
+        var safeName = String(f.name || ('File ' + (i + 1))).replace(/</g, '<').replace(/>/g, '>');
+        pillsHtml += '<button class="file-pill' + activeCls + '" onclick="selectFolderFile(' + i + ')" title="' + safeName + '">' + (i + 1) + '. ' + safeName + '</button>';
+      }
+      multiFilePillsEl.innerHTML = pillsHtml;
+    }
+
+    function selectFolderFile(idx) {
+      if (idx < 0 || idx >= currentFolderFiles.length) return;
+      currentFileIndex = idx;
+      updateMultiFileBar();
+      renderSingleFileUrl(currentFolderFiles[idx].url);
+    }
+
+    function switchFolderFile(delta) {
+      selectFolderFile(currentFileIndex + delta);
+    }
+
+    function displayOrder(orderCode, specs, pdfUrl, hasLink, folderFiles, isFolder, origUrl) {
       resultEl.style.display = 'block';
       titleEl.innerText = 'Đơn hàng: #' + orderCode;
       specsEl.innerText = specs || 'Không có ghi chú quy cách.';
-      resetZoom();
+
+      currentFolderFiles = Array.isArray(folderFiles) ? folderFiles : [];
+      currentFileIndex = 0;
+
+      // Nếu là Folder Drive, hiện nút Mở Folder gốc trên thanh công cụ
+      if (isFolder && origUrl && origUrl.indexOf('/folders/') !== -1) {
+        btnOpenFolderEl.href = origUrl;
+        btnOpenFolderEl.style.display = 'inline-flex';
+      } else {
+        btnOpenFolderEl.style.display = 'none';
+      }
 
       if (hasLink) {
-        btnTabEl.href = pdfUrl;
-        btnTabEl.style.display = 'inline-block';
-        btnToolbarFullEl.href = pdfUrl;
-        pdfToolbarEl.style.display = 'flex';
-        pdfScrollWrapperEl.style.display = 'block';
-        pdfEmptyEl.style.display = 'none';
-
-        if (isExternalVectorAiUrl(pdfUrl)) {
-          // File .AI nằm ngoài Google Drive (R2) -> dựng trực tiếp bằng PDF.js + Proxy
-          aiNoticeBarEl.style.display = 'flex';
-          btnAiDownloadEl.href = pdfUrl;
-          renderExternalDocDirect(pdfUrl, true);
-        } else if (isExternalPdfUrl(pdfUrl) && isMobileDevice()) {
-          // File .PDF nằm ngoài Google Drive (R2) mở trên điện thoại -> dựng trực tiếp bằng PDF.js + Proxy (tránh nút "Mở")
-          aiNoticeBarEl.style.display = 'none';
-          renderExternalDocDirect(pdfUrl, false);
-        } else if (isDirectImageUrl(pdfUrl)) {
-          // File ảnh trực tiếp (.png, .jpg, .webp)
-          aiNoticeBarEl.style.display = 'none';
-          aiCanvasContainerEl.style.display = 'none';
-          aiCanvasContainerEl.innerHTML = '';
-          pdfFrameEl.style.display = 'none';
-          pdfFrameEl.src = 'about:blank';
-          designImageEl.src = pdfUrl;
-          designImageEl.style.display = 'block';
+        if (currentFolderFiles.length > 1) {
+          updateMultiFileBar();
+          renderSingleFileUrl(currentFolderFiles[0].url);
         } else {
-          // Toàn bộ link Google Drive (PDF, ảnh, .ai trên Drive) & PDF ngoài trên máy tính -> giữ nguyên iframe chuẩn
-          aiNoticeBarEl.style.display = 'none';
-          aiCanvasContainerEl.style.display = 'none';
-          aiCanvasContainerEl.innerHTML = '';
-          designImageEl.style.display = 'none';
-          designImageEl.removeAttribute('src');
-          pdfFrameEl.style.display = 'block';
-          pdfFrameEl.src = toEmbedUrl(pdfUrl);
+          multiFileBarEl.style.display = 'none';
+          var targetUrl = (currentFolderFiles.length === 1) ? currentFolderFiles[0].url : pdfUrl;
+          renderSingleFileUrl(targetUrl);
         }
       } else {
         btnTabEl.style.display = 'none';
-        pdfToolbarEl.style.display = 'none';
+        pdfToolbarEl.style.display = isFolder ? 'flex' : 'none';
+        multiFileBarEl.style.display = 'none';
         aiNoticeBarEl.style.display = 'none';
         aiCanvasContainerEl.style.display = 'none';
         aiCanvasContainerEl.innerHTML = '';
@@ -660,7 +753,9 @@
         pdfFrameEl.src = 'about:blank';
         designImageEl.removeAttribute('src');
         pdfEmptyEl.style.display = 'flex';
-        pdfEmptyEl.innerHTML = '<div style="font-size:40px;">⚠️</div><div style="color:#b91c1c;font-weight:600;">Đơn hàng #' + orderCode + ' chưa có link file thiết kế.</div>';
+        pdfEmptyEl.innerHTML = isFolder
+          ? '<div style="font-size:40px;">📭</div><div style="color:#b91c1c;font-weight:600;">Thư mục Drive của đơn #' + orderCode + ' hiện đang trống (0 file).</div>'
+          : '<div style="font-size:40px;">⚠️</div><div style="color:#b91c1c;font-weight:600;">Đơn hàng #' + orderCode + ' chưa có link file thiết kế.</div>';
       }
     }
 
@@ -758,12 +853,12 @@
       var cached = orderCache[cleanCode];
 
       if (cached && cached.resolved) {
-        var hasUrl = Boolean(cached.pdfUrl && cached.pdfUrl.indexOf("http") === 0);
-        displayOrder(cached.orderCode, cached.specs, cached.pdfUrl, hasUrl);
+        var hasUrl = Boolean(cached.pdfUrl && cached.pdfUrl.indexOf("http") === 0 && cached.pdfUrl.indexOf("/folders/") === -1);
+        displayOrder(cached.orderCode, cached.specs, cached.pdfUrl, hasUrl, cached.files, cached.isFolder, cached.origUrl);
         if (hasUrl && autoNewTabEl.checked) {
           window.open(cached.pdfUrl, '_blank');
         }
-        addHistory(cached.orderCode, cached.specs, hasUrl ? cached.pdfUrl : null, true);
+        addHistory(cached.orderCode, cached.specs, hasUrl ? cached.pdfUrl : null, true, cached.files, cached.isFolder, cached.origUrl);
         inputEl.value = '';
         inputEl.focus();
         return;
@@ -774,10 +869,11 @@
         titleEl.innerText = 'Đơn hàng: #' + cached.orderCode;
         specsEl.innerText = cached.specs || 'Không có ghi chú quy cách.';
         pdfToolbarEl.style.display = 'none';
+        multiFileBarEl.style.display = 'none';
         aiNoticeBarEl.style.display = 'none';
         pdfScrollWrapperEl.style.display = 'none';
         pdfEmptyEl.style.display = 'flex';
-        pdfEmptyEl.innerHTML = '<div style="font-size:32px;">⏳</div><div>Đang mở file trong thư mục Drive...</div>';
+        pdfEmptyEl.innerHTML = '<div style="font-size:32px;">⏳</div><div>Đang đọc toàn bộ file trong thư mục Drive...</div>';
       }
 
       btnEl.disabled = true;
@@ -788,30 +884,34 @@
         btnEl.innerHTML = '🔍 Tìm';
 
         if (res.success) {
+          var validHasLink = Boolean(res.hasLink && res.pdfUrl && res.pdfUrl.indexOf('/folders/') === -1);
           orderCache[cleanCode] = {
             orderCode: res.orderCode,
             specs: res.specs,
-            pdfUrl: res.hasLink ? res.pdfUrl : '',
+            pdfUrl: validHasLink ? res.pdfUrl : '',
+            origUrl: res.origUrl || res.pdfUrl || '',
             isFolder: Boolean(res.isFolder),
+            files: Array.isArray(res.files) ? res.files : [],
             resolved: true
           };
 
-          displayOrder(res.orderCode, res.specs, res.pdfUrl, res.hasLink);
-          if (res.hasLink && autoNewTabEl.checked) {
+          displayOrder(res.orderCode, res.specs, res.pdfUrl, validHasLink, res.files, res.isFolder, res.origUrl);
+          if (validHasLink && autoNewTabEl.checked) {
             window.open(res.pdfUrl, '_blank');
           }
-          addHistory(res.orderCode, res.specs, res.hasLink ? res.pdfUrl : null, true);
+          addHistory(res.orderCode, res.specs, validHasLink ? res.pdfUrl : null, true, res.files, res.isFolder, res.origUrl);
         } else {
           resultEl.style.display = 'block';
           titleEl.innerText = '❌ Không tìm thấy';
           specsEl.innerText = res.message;
           btnTabEl.style.display = 'none';
           pdfToolbarEl.style.display = 'none';
+          multiFileBarEl.style.display = 'none';
           aiNoticeBarEl.style.display = 'none';
           pdfScrollWrapperEl.style.display = 'none';
           pdfEmptyEl.style.display = 'flex';
           pdfEmptyEl.innerHTML = '<div style="font-size:40px;">🔴</div><div style="color:#b91c1c;font-weight:600;">' + res.message + '</div>';
-          addHistory(cleanCode, '', null, false);
+          addHistory(cleanCode, '', null, false, [], false, '');
         }
 
         inputEl.value = '';
@@ -1055,8 +1155,9 @@
 
       var html = '';
       historyItems.forEach(function(item, idx) {
+        var countBadge = (item.files && item.files.length > 1) ? (' <span style="color:#2563eb;font-weight:600;">[' + item.files.length + ' file]</span>') : '';
         html += '<div class="history-item">';
-        html += '<span>' + (item.success ? '🟢' : '🔴') + ' <b>#' + item.code + '</b> <span style="color:#94a3b8">(' + item.time + ')</span></span>';
+        html += '<span>' + (item.success ? '🟢' : '🔴') + ' <b>#' + item.code + '</b>' + countBadge + ' <span style="color:#94a3b8">(' + item.time + ')</span></span>';
         if (item.url) {
           html += '<button class="history-link" onclick="previewFromHistory(' + idx + ')">👁️ Xem</button>';
         } else {
@@ -1067,9 +1168,18 @@
       historyEl.innerHTML = html;
     }
 
-    function addHistory(code, specs, url, success) {
+    function addHistory(code, specs, url, success, files, isFolder, origUrl) {
       historyItems = historyItems.filter(function(item) { return item.code !== code; });
-      historyItems.unshift({ code: code, specs: specs, url: url, success: success, time: new Date().toLocaleTimeString('vi-VN') });
+      historyItems.unshift({
+        code: code,
+        specs: specs,
+        url: url,
+        success: success,
+        files: Array.isArray(files) ? files : [],
+        isFolder: Boolean(isFolder),
+        origUrl: origUrl || '',
+        time: new Date().toLocaleTimeString('vi-VN')
+      });
       if (historyItems.length > 100) historyItems.pop();
       try { localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyItems)); } catch (e) {}
       renderHistory();
@@ -1084,7 +1194,7 @@
     function previewFromHistory(idx) {
       var item = historyItems[idx];
       if (item && item.url) {
-        displayOrder(item.code, item.specs, item.url, true);
+        displayOrder(item.code, item.specs, item.url, true, item.files, item.isFolder, item.origUrl);
         inputEl.focus();
       }
     }
