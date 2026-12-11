@@ -435,11 +435,19 @@
       }
     }
 
-    function callBackendSearch(code, onDone, onError) {
+    function callBackendSearch(code, onDone, onError, attempt) {
+      attempt = attempt || 1;
+
       if (IS_GAS_HOSTED) {
         google.script.run
           .withSuccessHandler(onDone)
-          .withFailureHandler(onError)
+          .withFailureHandler(function(err) {
+            if (attempt < 2) {
+              callBackendSearch(code, onDone, onError, attempt + 1);
+            } else {
+              onError(err);
+            }
+          })
           .searchOrder(code);
         return;
       }
@@ -450,13 +458,23 @@
       }
 
       var cleanApiUrl = GAS_API_URL.replace(/\/u\/\d+\//, '/');
-      var callbackName = 'nthCallback_' + Date.now();
+      var callbackName = 'nthCallback_' + Date.now() + '_' + attempt;
       var scriptTag = document.createElement('script');
+      var isFinished = false;
+
+      // Lần 1 chờ 9 giây (nếu server đang ngủ đông thì tự kích hoạt lần 2); lần 2 chờ 18 giây
+      var waitMs = (attempt === 1) ? 9000 : 18000;
 
       var timeoutId = setTimeout(function() {
+        if (isFinished) return;
+        isFinished = true;
         cleanup();
-        onError(new Error('Quá thời gian phản hồi từ Google Sheet. Hãy kiểm tra quyền "Bất kỳ ai (Anyone)" khi Deploy!'));
-      }, 15000);
+        if (attempt < 2) {
+          callBackendSearch(code, onDone, onError, attempt + 1);
+        } else {
+          onError(new Error('Mạng hoặc Google Sheet phản hồi chậm. Vui lòng bấm Tìm lại!'));
+        }
+      }, waitMs);
 
       function cleanup() {
         clearTimeout(timeoutId);
@@ -467,13 +485,23 @@
       }
 
       window[callbackName] = function(res) {
+        if (isFinished) return;
+        isFinished = true;
         cleanup();
         onDone(res);
       };
 
       scriptTag.onerror = function() {
+        if (isFinished) return;
+        isFinished = true;
         cleanup();
-        onError(new Error('Không thể tải dữ liệu từ Google Apps Script.\nKiểm tra lại link Web App và quyền truy cập "Bất kỳ ai (Anyone)"!'));
+        if (attempt < 2) {
+          setTimeout(function() {
+            callBackendSearch(code, onDone, onError, attempt + 1);
+          }, 500);
+        } else {
+          onError(new Error('Không thể kết nối tới Google Apps Script. Kiểm tra lại mạng Wi-Fi/4G!'));
+        }
       };
 
       var sep = cleanApiUrl.indexOf('?') === -1 ? '?' : '&';
@@ -823,7 +851,7 @@
 
     window.addEventListener('load', function() {
       preloadRecentOrders(false);
-      setInterval(function() { preloadRecentOrders(false); }, 180000);
+      setInterval(function() { preloadRecentOrders(false); }, 600000);
     });
   </script>
 </body>
