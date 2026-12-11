@@ -64,7 +64,7 @@
     
     .btn-tab { background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
     
-    /* Thanh công cụ Zoom PDF */
+    /* Thanh công cụ Zoom PDF & Ảnh */
     .pdf-container { background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; padding: 8px; width: 100%; height: 93vh; display: flex; flex-direction: column; }
     .pdf-toolbar { display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; }
     .zoom-controls { display: flex; align-items: center; gap: 6px; }
@@ -72,10 +72,11 @@
     .btn-zoom:active { background: #cbd5e1; }
     .zoom-label { font-size: 12px; font-weight: 700; color: #334155; min-width: 44px; text-align: center; }
     
-    /* Vùng cuộn khi phóng to khung PDF */
+    /* Vùng cuộn khi phóng to khung PDF hoặc Ảnh */
     .pdf-scroll-wrapper { flex: 1; width: 100%; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; background: #f1f5f9; position: relative; }
     .pdf-zoom-stage { width: 100%; height: 100%; position: relative; }
     .pdf-frame { width: 100%; height: 100%; border: none; display: block; transform-origin: 0 0; }
+    .design-img-view { width: 100%; height: 100%; object-fit: contain; display: none; transform-origin: 0 0; background: #ffffff; }
     .pdf-empty { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #94a3b8; font-size: 14px; font-style: italic; font-weight: 500; flex-direction: column; gap: 10px; text-align: center; padding: 16px; }
     
     .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -184,12 +185,13 @@
 
         <div id="pdfEmptyState" class="pdf-empty">
           <div style="font-size: 40px;">📂</div>
-          <div>Bắn mã vạch hoặc bấm <b>Quét mã</b> bằng điện thoại.<br>File PDF thiết kế sẽ hiển thị tại đây.</div>
+          <div>Bắn mã vạch hoặc bấm <b>Quét mã</b> bằng điện thoại.<br>File thiết kế (PDF / Ảnh) sẽ hiển thị tại đây.</div>
         </div>
 
         <div id="pdfScrollWrapper" class="pdf-scroll-wrapper" style="display:none;">
           <div id="pdfZoomStage" class="pdf-zoom-stage">
             <iframe id="pdfFrame" class="pdf-frame" allow="autoplay"></iframe>
+            <img id="designImage" class="design-img-view" alt="File thiết kế">
           </div>
         </div>
       </div>
@@ -224,6 +226,7 @@
     var pdfScrollWrapperEl = document.getElementById('pdfScrollWrapper');
     var pdfZoomStageEl = document.getElementById('pdfZoomStage');
     var pdfFrameEl = document.getElementById('pdfFrame');
+    var designImageEl = document.getElementById('designImage');
     var pdfEmptyEl = document.getElementById('pdfEmptyState');
     var historyEl = document.getElementById('historyList');
     var autoNewTabEl = document.getElementById('autoNewTab');
@@ -253,10 +256,10 @@
       var code = String(raw || '').trim().replace(/^#+/, '').toUpperCase();
       if (!code) return '';
 
-      // 1. Sửa dấu '/' bị Unikey biến thành '|' hoặc '\' (VD: 4271675759-2|2 -> 4271675759-2/2)
+      // 1. Sửa dấu '/' bị Unikey biến thành '|' hoặc '\'
       code = code.replace(/[|\\]/g, '/');
 
-      // 2. Nếu có dãy số đơn >= 7 chữ số kèm phân kiện bị dính chữ rác ở đầu hoặc bắn đúp (VD: MA4271675759-1/2), trích xuất trọn vẹn mã + phân kiện
+      // 2. Nếu có dãy số đơn >= 7 chữ số kèm phân kiện bị dính chữ rác ở đầu hoặc bắn đúp, trích xuất trọn vẹn mã + phân kiện
       var fullOrderMatch = code.match(/(\d{7,}(?:-\d+\/\d+)?)$/);
       if (fullOrderMatch) {
         return fullOrderMatch[1];
@@ -386,9 +389,14 @@
       zoomTextEl.innerText = currentZoom + '%';
       pdfZoomStageEl.style.width = currentZoom + '%';
       pdfZoomStageEl.style.height = currentZoom + '%';
+
       pdfFrameEl.style.width = (100 / scale) + '%';
       pdfFrameEl.style.height = (100 / scale) + '%';
       pdfFrameEl.style.transform = 'scale(' + scale + ')';
+
+      designImageEl.style.width = (100 / scale) + '%';
+      designImageEl.style.height = (100 / scale) + '%';
+      designImageEl.style.transform = 'scale(' + scale + ')';
     }
 
     function changeZoom(delta) {
@@ -422,6 +430,10 @@
       if (e.key === 'Enter') handleSearch();
     });
 
+    function isDirectImageUrl(url) {
+      return /\.(png|jpe?g|webp|gif|bmp|svg)(\?.*|#.*)?$/i.test(url);
+    }
+
     function toEmbedUrl(url) {
       var m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (m && url.indexOf('/folders/') === -1) {
@@ -441,15 +453,30 @@
         btnTabEl.style.display = 'inline-block';
         btnToolbarFullEl.href = pdfUrl;
         pdfToolbarEl.style.display = 'flex';
-        pdfFrameEl.src = toEmbedUrl(pdfUrl);
         pdfScrollWrapperEl.style.display = 'block';
         pdfEmptyEl.style.display = 'none';
+
+        if (isDirectImageUrl(pdfUrl)) {
+          // Hiển thị trực tiếp file ảnh (PNG/JPG/WEBP từ R2 hoặc hosting) căn giữa, nét và zoom mượt
+          pdfFrameEl.style.display = 'none';
+          pdfFrameEl.src = 'about:blank';
+          designImageEl.src = pdfUrl;
+          designImageEl.style.display = 'block';
+        } else {
+          // Hiển thị file PDF qua Google Drive Preview
+          designImageEl.style.display = 'none';
+          designImageEl.removeAttribute('src');
+          pdfFrameEl.style.display = 'block';
+          pdfFrameEl.src = toEmbedUrl(pdfUrl);
+        }
       } else {
         btnTabEl.style.display = 'none';
         pdfToolbarEl.style.display = 'none';
         pdfScrollWrapperEl.style.display = 'none';
+        pdfFrameEl.src = 'about:blank';
+        designImageEl.removeAttribute('src');
         pdfEmptyEl.style.display = 'flex';
-        pdfEmptyEl.innerHTML = '<div style="font-size:40px;">⚠️</div><div style="color:#b91c1c;font-weight:600;">Đơn hàng #' + orderCode + ' chưa có link PDF thiết kế.</div>';
+        pdfEmptyEl.innerHTML = '<div style="font-size:40px;">⚠️</div><div style="color:#b91c1c;font-weight:600;">Đơn hàng #' + orderCode + ' chưa có link file thiết kế.</div>';
       }
     }
 
@@ -547,7 +574,7 @@
 
       var cached = orderCache[cleanCode];
 
-      // 1. Có sẵn trong RAM & là link file trực tiếp -> mở tức thì (~0.001s)
+      // 1. Có sẵn trong RAM & là link file trực tiếp (PDF Drive hoặc ảnh R2) -> mở tức thì (~0.001s)
       if (cached && cached.resolved) {
         var hasUrl = Boolean(cached.pdfUrl && cached.pdfUrl.indexOf("http") === 0);
         displayOrder(cached.orderCode, cached.specs, cached.pdfUrl, hasUrl);
@@ -560,7 +587,7 @@
         return;
       }
 
-      // 2. Có sẵn trong RAM nhưng là link Folder Drive -> hiện ngay Quy cách trước, đồng thời lấy file PDF bên trong
+      // 2. Có sẵn trong RAM nhưng là link Folder Drive -> hiện ngay Quy cách trước, đồng thời lấy file bên trong
       if (cached && cached.isFolder && !cached.resolved) {
         resultEl.style.display = 'block';
         titleEl.innerText = 'Đơn hàng: #' + cached.orderCode;
@@ -568,7 +595,7 @@
         pdfToolbarEl.style.display = 'none';
         pdfScrollWrapperEl.style.display = 'none';
         pdfEmptyEl.style.display = 'flex';
-        pdfEmptyEl.innerHTML = '<div style="font-size:32px;">⏳</div><div>Đang mở file PDF trong thư mục Drive...</div>';
+        pdfEmptyEl.innerHTML = '<div style="font-size:32px;">⏳</div><div>Đang mở file trong thư mục Drive...</div>';
       }
 
       btnEl.disabled = true;
