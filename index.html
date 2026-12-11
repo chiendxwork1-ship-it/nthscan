@@ -220,7 +220,6 @@
 
     var IS_GAS_HOSTED = (typeof google !== "undefined" && google.script && google.script.run);
 
-    // Cấu hình worker cho PDF.js trên mọi trình duyệt
     if (typeof pdfjsLib !== "undefined") {
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
@@ -229,6 +228,7 @@
     var historyItems = [];
     var currentZoom = 100;
     var lastScanTimestamp = 0;
+    var currentActiveUrl = "";
 
     var inputEl = document.getElementById('orderInput');
     var btnEl = document.getElementById('searchBtn');
@@ -272,6 +272,10 @@
       Html5QrcodeSupportedFormats.CODABAR,
       Html5QrcodeSupportedFormats.DATA_MATRIX
     ];
+
+    function isMobileDevice() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 900;
+    }
 
     // Chuẩn hóa mã quét: sửa lỗi Unikey (| -> /), giữ nguyên full mã kể cả phần phân kiện -1/2, -2/2...
     function normalizeOrderCode(raw) {
@@ -428,6 +432,11 @@
       applyZoom();
       pdfScrollWrapperEl.scrollTop = 0;
       pdfScrollWrapperEl.scrollLeft = 0;
+
+      // Nếu đang mở trên điện thoại và khung gview bị trắng khi khởi tạo lần đầu, bấm Vừa khung sẽ nạp lại ngay
+      if (currentActiveUrl && pdfFrameEl.style.display === 'block' && isMobileDevice()) {
+        pdfFrameEl.src = toEmbedUrl(currentActiveUrl);
+      }
     }
 
     function playBeep() {
@@ -461,12 +470,24 @@
 
     function toEmbedUrl(url) {
       var m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+
+      // 1. Link file Google Drive
       if (m && url.indexOf('/folders/') === -1) {
-        return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+        var fileId = m[1];
+        // Trên điện thoại: dùng Google Docs Viewer với link tải trực tiếp để tự động mở trang PDF thay vì hiện nút "Mở"
+        if (isMobileDevice()) {
+          var directDownloadUrl = 'https://drive.google.com/uc?export=download&id=' + fileId;
+          return 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(directDownloadUrl);
+        }
+        // Trên máy tính: dùng trình xem gốc của Drive
+        return 'https://drive.google.com/file/d/' + fileId + '/preview';
       }
-      if (isVectorAiUrl(url)) {
+
+      // 2. Link file .ai / .eps hoặc link PDF trực tiếp từ hosting ngoài (Cloudflare R2, v.v.)
+      if (isVectorAiUrl(url) || (/\.pdf(\?.*|#.*)?$/i.test(url) && isMobileDevice())) {
         return 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(url);
       }
+
       return url;
     }
 
@@ -497,7 +518,7 @@
         })
         .then(function(pdfDoc) {
           aiCanvasContainerEl.innerHTML = '';
-          var totalPages = Math.min(pdfDoc.numPages, 10); // Tối đa 10 artboard để tránh tràn RAM điện thoại
+          var totalPages = Math.min(pdfDoc.numPages, 10);
           var renderChain = Promise.resolve();
 
           for (var p = 1; p <= totalPages; p++) {
@@ -518,7 +539,6 @@
           return renderChain;
         })
         .catch(function() {
-          // Fallback sang Google Docs Viewer nếu R2 chặn CORS hoặc trình duyệt cũ
           aiCanvasContainerEl.style.display = 'none';
           aiCanvasContainerEl.innerHTML = '';
           pdfFrameEl.style.display = 'block';
@@ -530,7 +550,13 @@
       resultEl.style.display = 'block';
       titleEl.innerText = 'Đơn hàng: #' + orderCode;
       specsEl.innerText = specs || 'Không có ghi chú quy cách.';
-      resetZoom();
+      currentActiveUrl = hasLink ? pdfUrl : "";
+
+      // Đặt lại mức zoom về 100% trước khi nạp nội dung mới
+      currentZoom = 100;
+      applyZoom();
+      pdfScrollWrapperEl.scrollTop = 0;
+      pdfScrollWrapperEl.scrollLeft = 0;
 
       if (hasLink) {
         btnTabEl.href = pdfUrl;
