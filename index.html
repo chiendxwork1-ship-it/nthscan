@@ -224,7 +224,7 @@
     }
 
     var orderCache = {};
-    var aiBufferCache = {};
+    var externalDocCache = {};
     var historyItems = [];
     var currentZoom = 100;
     var lastScanTimestamp = 0;
@@ -271,6 +271,10 @@
       Html5QrcodeSupportedFormats.CODABAR,
       Html5QrcodeSupportedFormats.DATA_MATRIX
     ];
+
+    function isMobileDevice() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 900;
+    }
 
     function normalizeOrderCode(raw) {
       var code = String(raw || '').trim().replace(/^#+/, '').toUpperCase();
@@ -453,9 +457,14 @@
       return /\.(png|jpe?g|webp|gif|bmp|svg)(\?.*|#.*)?$/i.test(url);
     }
 
-    // Chỉ nhận diện file .ai / .eps nằm ngoài Google Drive (ví dụ Cloudflare R2)
+    // Nhận diện file .ai / .eps nằm ngoài Google Drive (ví dụ Cloudflare R2)
     function isExternalVectorAiUrl(url) {
       return /\.(ai|eps)(\?.*|#.*)?$/i.test(url) && url.indexOf('drive.google.com') === -1;
+    }
+
+    // Nhận diện file .pdf nằm ngoài Google Drive (ví dụ Cloudflare R2)
+    function isExternalPdfUrl(url) {
+      return /\.pdf(\?.*|#.*)?$/i.test(url) && url.indexOf('drive.google.com') === -1;
     }
 
     // Giữ nguyên luồng chuẩn của Google Drive (mở mượt trên cả máy tính và điện thoại như bản cũ)
@@ -467,7 +476,7 @@
       return url;
     }
 
-    function drawAiBufferToCanvas(buffer, fallbackMsgHtml) {
+    function drawBufferToCanvas(buffer, fallbackMsgHtml) {
       pdfjsLib.getDocument({ data: buffer }).promise
         .then(function(pdfDoc) {
           aiCanvasContainerEl.innerHTML = '';
@@ -506,25 +515,27 @@
       return bytes;
     }
 
-    // Chỉ dùng cho file .AI nằm trên server ngoài (như R2 của khách)
-    function renderExternalAiDirect(url) {
+    // Dựng trực tiếp file .AI (mọi thiết bị) hoặc file .PDF ngoài Drive trên điện thoại (như Cloudflare R2)
+    function renderExternalDocDirect(url, isAi) {
       pdfFrameEl.style.display = 'none';
       pdfFrameEl.src = 'about:blank';
       designImageEl.style.display = 'none';
       designImageEl.removeAttribute('src');
 
       aiCanvasContainerEl.style.display = 'flex';
-      aiCanvasContainerEl.innerHTML = '<div class="ai-loading-msg">⏳ Đang dựng hình xem trước file thiết kế (.AI)...</div>';
+      aiCanvasContainerEl.innerHTML = '<div class="ai-loading-msg">⏳ Đang dựng hình xem trước file thiết kế' + (isAi ? ' (.AI)' : '') + '...</div>';
 
-      var failHtml = '<div class="ai-loading-msg" style="color:#9a3412;">File .AI này không nhúng sẵn lớp xem trước.<br>Bấm nút <b>⬇️ Tải .AI</b> ở phía trên để mở bằng Illustrator.</div>';
+      var failHtml = isAi
+        ? '<div class="ai-loading-msg" style="color:#9a3412;">File .AI này không nhúng sẵn lớp xem trước.<br>Bấm nút <b>⬇️ Tải .AI</b> ở phía trên để mở bằng Illustrator.</div>'
+        : '<div class="ai-loading-msg" style="color:#9a3412;">Không thể dựng trực tiếp file PDF này trên trình duyệt.<br>Bấm nút <b>↗ Mở gốc</b> ở góc trên để xem ngay.</div>';
 
       if (typeof pdfjsLib === "undefined") {
         aiCanvasContainerEl.innerHTML = failHtml;
         return;
       }
 
-      if (aiBufferCache[url]) {
-        drawAiBufferToCanvas(aiBufferCache[url].slice(0), failHtml);
+      if (externalDocCache[url]) {
+        drawBufferToCanvas(externalDocCache[url].slice(0), failHtml);
         return;
       }
 
@@ -532,8 +543,8 @@
         function onProxyReady(res) {
           if (res && res.success && res.base64) {
             var bytes = base64ToUint8Array(res.base64);
-            aiBufferCache[url] = bytes;
-            drawAiBufferToCanvas(bytes.slice(0), failHtml);
+            externalDocCache[url] = bytes;
+            drawBufferToCanvas(bytes.slice(0), failHtml);
           } else {
             aiCanvasContainerEl.innerHTML = failHtml;
           }
@@ -584,8 +595,8 @@
           })
           .then(function(buffer) {
             var bytes = new Uint8Array(buffer);
-            aiBufferCache[url] = bytes;
-            drawAiBufferToCanvas(bytes.slice(0), failHtml);
+            externalDocCache[url] = bytes;
+            drawBufferToCanvas(bytes.slice(0), failHtml);
           })
           .catch(function() {
             fetchViaGasProxy();
@@ -610,10 +621,14 @@
         pdfEmptyEl.style.display = 'none';
 
         if (isExternalVectorAiUrl(pdfUrl)) {
-          // Trường hợp duy nhất dùng bộ dựng PDF.js: file .ai nằm ngoài Google Drive (R2)
+          // File .AI nằm ngoài Google Drive (R2) -> dựng trực tiếp bằng PDF.js + Proxy
           aiNoticeBarEl.style.display = 'flex';
           btnAiDownloadEl.href = pdfUrl;
-          renderExternalAiDirect(pdfUrl);
+          renderExternalDocDirect(pdfUrl, true);
+        } else if (isExternalPdfUrl(pdfUrl) && isMobileDevice()) {
+          // File .PDF nằm ngoài Google Drive (R2) mở trên điện thoại -> dựng trực tiếp bằng PDF.js + Proxy (tránh nút "Mở")
+          aiNoticeBarEl.style.display = 'none';
+          renderExternalDocDirect(pdfUrl, false);
         } else if (isDirectImageUrl(pdfUrl)) {
           // File ảnh trực tiếp (.png, .jpg, .webp)
           aiNoticeBarEl.style.display = 'none';
@@ -624,7 +639,7 @@
           designImageEl.src = pdfUrl;
           designImageEl.style.display = 'block';
         } else {
-          // Toàn bộ link Google Drive (PDF, ảnh, .ai trên Drive) giữ nguyên luồng iframe /preview chuẩn
+          // Toàn bộ link Google Drive (PDF, ảnh, .ai trên Drive) & PDF ngoài trên máy tính -> giữ nguyên iframe chuẩn
           aiNoticeBarEl.style.display = 'none';
           aiCanvasContainerEl.style.display = 'none';
           aiCanvasContainerEl.innerHTML = '';
